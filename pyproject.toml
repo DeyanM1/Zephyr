@@ -1,15 +1,40 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+
 [project]
-name = "zephyr"
-version = "0.1.0"
-description = ""
+name = "zephyr-lang"
+version = "2.0.0"
+description = "Zephyr - A variable-based programming language"
 readme = "README.md"
+licence = { text = "MIT"}
+authors = [{ name = "DeyanM1"}]
+keywords = ["programming-language", "interpreter", "compiler", "education"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Interpreters",
+]
 requires-python = ">=3.14"
 dependencies = [
     "colorama>=0.4.6",
-    "regex>=2026.6.28",
     "requests>=2.32.5",
-    "pyreadline3>=3.5.6"
+    "pyreadline3>=3.5.6; sys_platform == 'win32'"
 ]
+
+[project.urls]
+Homepage = "https://deyan.is-a.dev/Zephyr/"
+Repository = "https://github.com/DeyanM1/Zephyr"
+
+[project.scripts]
+zcli = "zephyr.zcli:start"
+zlm = "zephyr.zlm:start"
+
+[tool.hatch.build]
+dev-mode-dirs = ["src"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/zephyr"]
 
 [dependency-groups]
 docs = [

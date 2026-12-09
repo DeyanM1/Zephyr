@@ -1,9 +1,11 @@
 import argparse
 from pathlib import Path
-from main import execute, lexer, compiler
-from functions import ZFile, ZError, ZCommand, ZIndex, ZBase, typeRegistry, ActiveVars
 import readline
 import sys
+
+from zephyr.main import execute, lexer, compiler
+from zephyr.functions import ZFile, ZError, ZCommand, ZIndex, ZBase, typeRegistry, ActiveVars
+
 
 readline.parse_and_bind("tab: complete")
 readline.parse_and_bind("set editing-mode emacs")
