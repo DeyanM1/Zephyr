@@ -75,7 +75,7 @@ def generateEntry(error: tuple):
     return entry
 
 def main():
-    errors = extractErrors("src/functions.py", "ZError", "process", "errors")
+    errors = extractErrors("src/zephyr/functions.py", "ZError", "process", "errors")
     errors = splitRawErrors(errors)
 
     errorsFile = Path("./docs/Errors.md")

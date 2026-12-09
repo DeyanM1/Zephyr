@@ -3,10 +3,10 @@ name: Compile Executables
 on:
   push:
     paths:
-      - 'src/main.py'
-      - 'src/functions.py'
-      - 'src/zcli.py'
-      - 'src/zlm.py'
+      - 'src/zephyr/main.py'
+      - 'src/zephyr/functions.py'
+      - 'src/zephyr/zcli.py'
+      - 'src/zephyr/zlm.py'
   workflow_dispatch: 
 
 jobs:
@@ -19,8 +19,8 @@ jobs:
       - name: Compile
         run: |
           pip install nuitka==4.1.1 patchelf==0.17.0
-          python -m nuitka src/zlm.py --onefile --output-dir=dist/linux --output-filename=zlm
-          python -m nuitka src/zcli.py --onefile --output-dir=dist/linux --output-filename=zcli
+          python -m nuitka src/zephyr/zlm.py --onefile --output-dir=dist/linux --output-filename=zlm
+          python -m nuitka src/zephyr/zcli.py --onefile --output-dir=dist/linux --output-filename=zcli
 
 
       - name: Upload artifact
@@ -40,8 +40,8 @@ jobs:
       - name: Compile
         run: |
           pip install nuitka==4.1.1 patchelf==0.17.0
-          python -m nuitka src/zlm.py --onefile --output-dir=dist/linux --output-filename=zlm
-          python -m nuitka src/zcli.py --onefile --output-dir=dist/linux --output-filename=zcli
+          python -m nuitka src/linux/zlm.py --onefile --output-dir=dist/linux --output-filename=zlm
+          python -m nuitka src/linux/zcli.py --onefile --output-dir=dist/linux --output-filename=zcli
 
 
       - name: Upload artifact
