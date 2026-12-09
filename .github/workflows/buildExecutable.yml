@@ -40,8 +40,8 @@ jobs:
       - name: Compile
         run: |
           pip install nuitka==4.1.1 patchelf==0.17.0
-          python -m nuitka src/linux/zlm.py --onefile --output-dir=dist/linux --output-filename=zlm
-          python -m nuitka src/linux/zcli.py --onefile --output-dir=dist/linux --output-filename=zcli
+          python -m nuitka src/zephyr/zlm.py --onefile --output-dir=dist/linux --output-filename=zlm
+          python -m nuitka src/zephyr/zcli.py --onefile --output-dir=dist/linux --output-filename=zcli
 
 
       - name: Upload artifact
