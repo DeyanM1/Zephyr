@@ -47,25 +47,72 @@ When you save Zephyr programs, use these file types:
 
 ## Running Scripts
 
+Zephyr programs are run with `zcli`, the Zephyr command-line tool. It compiles and executes your code.
+ 
+### Installation
+ 
+You need **Python 3.14 or newer**. You can check your version in a terminal:
+ 
+```
+python --version
+```
+ 
+Then install Zephyr with pip:
+ 
+```
+pip install zephyr-lang
+```
+ 
+This also installs `zlm`, the [Zephyr Library Manager](Libraries/00-ZLM.md), which you use to work with libraries.
+ 
+### Usage
+ 
+```
+zcli [-h] [filepath]
+```
+ 
+| Argument       | Meaning                                                       |
+| -------------- | ------------------------------------------------------------- |
+| `filepath`     | Optional. The `.zph` file to run.                             |
+| `-h`, `--help` | Shows the help message and exits.                             |
+ 
 ### Running a Script File
-
-If you have a file called `program.zph`:
-
-```bash
-python src/zcli.py program.zph
+ 
+Zephyr source files end in `.zph`. Create a file called `hello.zph` with this content:
+ 
 ```
-
+§ My first Zephyr program
+message # PT:Hello World;
+message ? push:;
+```
+ 
+Open a terminal in the folder that contains the file and run:
+ 
+```
+zcli hello.zph
+```
+ 
+The program prints `Hello World`. The file must use valid Zephyr syntax. If something goes wrong, see [Errors](Errors.md).
+ 
 ### Interactive Shell Mode
-
-To try commands interactively without a file:
-
-```bash
-python src/zcli.py
+ 
+To try commands without creating a file, start `zcli` without a file path:
+ 
 ```
+zcli
+```
+ 
+Type your commands at the prompt. Each command runs immediately:
+ 
+```
+counter # INT:10;
+counter ? push:;
+```
+ 
+Type `exit` to quit.
+ 
+**Important:** Always leave the shell with `exit`. If you press `Ctrl+C` instead, temporary files are not cleaned up. You can also use this on purpose if you want to keep the `.zsrc` and `.zph` files.
 
-Type your commands at the prompt. Each command runs immediately. Type `exit` to quit.
-
-**Important**: If you press `Ctrl+C` instead of `exit`, temporary files won't be cleaned up, this is useful for keeping .zsrc files.
 
 ## Comments: Documenting Your Code
 

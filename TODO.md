@@ -35,3 +35,4 @@
 - [ ] fix simpleVar docs
 - [ ] fix LOOP docs
 - [ ] update all types docs
+- [ ] interactive mode shouldnt fully crash on syntax or logical error

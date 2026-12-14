@@ -1,182 +1,164 @@
 # Zephyr Library Manager (ZLM)
-
-The Zephyr Library Manager (zlm.py) is a tool for installing and removing libraries. Libraries extend Zephyr's functionality with additional features.
-
+ 
+`zlm` installs, updates and removes Zephyr libraries. It is installed automatically with Zephyr:
+ 
+```bash
+pip install zephyr-lang
+```
+ 
+See [Running Scripts](../overview.md) for the requirements.
+ 
 ## Understanding Libraries
-
-- Libraries are new Variable Types.
-- Libraries must be imported into your program before you can use them.
-
+ 
+- Libraries add new variable types to Zephyr.
+- You must import a library into your program before you can use it.
+- Libraries are Python files that run on your computer, so only import ones you trust.
+ 
+## Usage
+ 
+```
+zlm [-h] [--path PATH] [--global] {install,remove,update} [libraries ...]
+```
+ 
+| Argument        | Meaning                                                        |
+| --------------- | -------------------------------------------------------------- |
+| `install`       | Downloads and installs libraries.                              |
+| `remove`        | Removes installed libraries.                                   |
+| `update`        | Downloads installed libraries again.                           |
+| `libraries`     | One or more file names, including `.py`, such as `GPIO.py`.    |
+| `--path PATH`   | Uses an existing folder instead of `./lib`.                    |
+| `--global`      | Uses the global library folder. This overrides `--path`.       |
+| `-h`, `--help`  | Shows the help message and exits.                              |
+ 
+`install` and `update` need an internet connection.
+ 
 ## Installing Libraries
-
-### Basic Installation
-
-Install libraries to a specific directory:
-
+ 
+### Local Installation
+ 
+Open a terminal in the folder of your `.zph` file and run:
+ 
 ```bash
-python zlm.py install --path "src/lib/" GPIO.py moreMath.py
+zlm install GPIO.py
 ```
-
-This command:
-- Installs GPIO.py and moreMath.py
-- Places them in the `src/lib/` directory
-- Makes them available for local projects
-- creates a libs.txt file at the insall location, adds newly installed libs to that file
-
-### Default Installation
-
-If you don't specify a path, libraries go to a `lib` directory in your current working directory:
-
+ 
+This installs the library into `./lib/` and records it in `./lib/libs.txt`. The folder is created if needed.
+ 
+`zlm` also installs `base.py` if it is missing. Libraries depend on it, so keep it in the same folder.
+ 
+You can install several libraries at once:
+ 
 ```bash
-python zlm.py install <LibraryName>
-python zlm.py install GPIO.py
+zlm install GPIO.py python.py system.py
 ```
-
-Creates: `./lib/GPIO.py`
-
+ 
+### Custom Folder
+ 
+```bash
+zlm install --path src/lib/ GPIO.py
+```
+ 
+The folder given with `--path` must already exist if it is a relative path.
+ 
 ### Global Installation
-
-Install libraries system-wide (available to all Zephyr projects):
-
+ 
+Global libraries are available to all your Zephyr projects:
+ 
 ```bash
-python zlm.py install --global <LibraryName>
-python zlm.py install --global GPIO.py
+zlm install --global GPIO.py
 ```
-
-**Note**: Global installation is disabled by default for security.
-
-## Uninstalling Libraries
-
-Remove locally installed libraries:
-
+ 
+| System          | Global library folder                |
+| --------------- | ------------------------------------ |
+| Windows         | `%USERPROFILE%\AppData\Local\Zephyr\libraries` |
+| Linux and macOS | `~/.config/Zephyr/libraries/`        |
+ 
+!!! note "Environment variable"
+    The first time you install, remove or update a library, `zlm` sets `ZEPHYR_LIB_PATH` to the global folder, even for a local installation. On Linux and macOS it adds a line to `~/.bashrc`, or to `~/.zshrc` if you use zsh.
+ 
+## Updating Libraries
+ 
 ```bash
-python zlm.py remove <LibraryName>
-python zlm.py remove GPIO.py
+zlm update            # all libraries listed in libs.txt
+zlm update GPIO.py    # only this library
 ```
-
-- removes the file from the libs.txt
-**Important**: To remove a library from the global installation location include the --global flag.
-
-## Update Libraries
-
-update installed library
-
+ 
+`update` only works for libraries listed in `libs.txt`. Add `--global` or `--path` to update libraries in those locations.
+ 
+## Removing Libraries
+ 
 ```bash
-python zlm.py update <LibraryName>
+zlm remove GPIO.py
+zlm remove --global GPIO.py
 ```
-
-- if no names reinstalls all libs written inside libs.txt
-- can only update if lib is inside of libs.txt
-- --global flag can be used
-
-
-
-## Using Libraries 
-
-Once installed, import a library using the built-in `LIB` command:
-
-```zephyr
-__ ? LIB:./lib/GPIO.py;
-```
-
-There are three options on how to import  a lib:
-### 1. Absolute Path:
-```zepyhr
-__ ? LIB:/home/<User>/libs/GPIO.py;
-```
-
-### 2. Relative Path:
-- Looks in the current working dir inside myLibs
-```zepyhr
-__ ? LIB:./myLibs/GPIO.py;
-```
-
-### 3. Bare Name:
-- Looks inside of the global install dir, if none found it looks inside of local ./lib dir in the cwd
-```zepyhr
-__ ? LIB:GPIO.py;
-```
-
-After importing, you can use the library's features (see library-specific documentation).
-
-
+ 
+This deletes the file and removes it from `libs.txt`. Use the same `--global` or `--path` option as when you installed it.
+ 
 ## Using Libraries
-
-Import a library into your Zephyr script using the built-in `LIB` command:
-
+ 
+Import a library with the built-in `LIB` command:
+ 
 ```zephyr
 __ ? LIB:GPIO.py;
 ```
-
-Zephyr resolves the library path in one of the three ways depending on waht you provide:
-
----
-### 1. Absolute Path
-
-Provide a full path starting from the filesystem root. Zephyr uses it directly with no additional lookup.
-
-```zepyhr
-__ ? LIB:/home/user/libs/GPIO.py;
+ 
+Zephyr finds the file in one of three ways.
+ 
+### Bare Name
+ 
+A file name without any folders. Zephyr searches:
+ 
+1. the global library folder
+2. the `lib/` folder next to the current `.zph` file
+ 
+The first match wins. This is the recommended way to use official libraries.
+ 
+```zephyr
+__ ? LIB:GPIO.py;
 ```
-
-### 2. Relative Path
-
-Provide a apth containing a separator (e.g. `./`, `../`, or a subfolder). Zephyr resolves it relative to the **directory of the current `.zph`file**, not the working directory of the process.
-
-```zepyhr
+ 
+### Relative Path
+ 
+A path with a folder in it. It is resolved from the folder of the current `.zph` file, not from the folder your terminal is in.
+ 
+```zephyr
 __ ? LIB:./myLibs/GPIO.py;
 __ ? LIB:../shared/GPIO.py;
 ```
-
----
-
-### 3. Bare Name
-
-Provide just a filename with no path separators. Zephyr searches in this order:
-
-1. **Global library directory** - the path set by you Zephyr installation (e.g `~/.config/Zephyr/libs/`)
-2. **Local `lib/` directory** - a `lib/`fodler next to the current `.zph` file
-
-The first match wins. If neither location contains the file, en error is raised.
-
+ 
+### Absolute Path
+ 
+A full path, used exactly as written:
+ 
 ```zephyr
-__ ? LIB:GPIO.py;
+__ ? LIB:/home/user/libs/GPIO.py;
 ```
-
-> **Tip:** The bare name is the recommended way to use officially installed libraries. Use relative paths for project-local modules.
-
-
-
-### Organizing Libraries
-
-Keep libraries organized in your project:
-
+ 
+If the file cannot be found, Zephyr raises error 116 (see [Errors](../Errors.md)).
+ 
+## Project Layout
+ 
 ```
 my_project/
-  ├── src/
-  │   ├── main.zph
-  │   └── lib/
-  │       ├── GPIO.py
-  │       ├── python.py
-  └─      └── system.py
+├── main.zph
+└── lib/
+    ├── libs.txt
+    ├── base.py
+    ├── GPIO.py
+    └── system.py
 ```
-
-### Multiple Libraries at Once
-
-```bash
-python zlm.py install --path "src/lib/" GPIO.py python.py system.py
-```
-
-
-## Advanced: Creating Custom Libraries
-
-You can create your own libraries by writing Python code. See each library's documentation for structure and examples.
-
-### Summary
-
-| Task | Command |
-|------|---------|
-| Install local | `python zlm.py install --path "src/lib/" LIB.py` |
-| Install global | `python zlm.py install --global LIB.py` |
-| Uninstall | `python zlm.py uninstall LIB.py` |
-| Use in program | `__ ? LIB:./lib/LIB.py;` |
+ 
+## Creating Custom Libraries
+ 
+You can write your own libraries in Python. See [Developing Libraries](99-DevelopeLibraries.md).
+ 
+## Summary
+ 
+| Task               | Command                             |
+| ------------------ | ----------------------------------- |
+| Install locally    | `zlm install LIB.py`                |
+| Install to folder  | `zlm install --path src/lib/ LIB.py` |
+| Install globally   | `zlm install --global LIB.py`       |
+| Update all         | `zlm update`                        |
+| Remove             | `zlm remove LIB.py`                 |
+| Use in a program   | `__ ? LIB:LIB.py;`                  |
