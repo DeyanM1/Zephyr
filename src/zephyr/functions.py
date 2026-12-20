@@ -8,17 +8,18 @@ import platform
 import random
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, List, TypeAlias, Literal, Union
+from typing import Any, Literal
 
 from colorama import Back
 
 typeRegistry: dict[str, type] = {}
 
 
-ActiveVars: TypeAlias = dict[str, "Variable"]
-ZIndex: TypeAlias = int
+type ActiveVars = dict[str, "Variable"]
+type ZIndex = int
 
 MO_ALLOWEDCHARS: str = "+-*/%=()1234567890."
 CO_ALLOWEDCHARS: str = "()=!><1234567890."
@@ -86,8 +87,8 @@ class ZError(Exception):
         else:
             print(f"{Back.RED}[{self.code}] <{name}> | {message}{Back.RESET}",)
 
-ZValueType = Literal["INT", "FLOAT", "PT", "BOOL"]
-ZBOOLValues: TypeAlias = Literal["~1", "~0"]
+type ZValueType = Literal["INT", "FLOAT", "PT", "BOOL"]
+type ZBOOLValues = Literal["~1", "~0"]
 
 @dataclass
 class ZFile:
@@ -156,7 +157,7 @@ class ZCommand:
     name: str
     base: str
     func: str
-    args: List[str]
+    args: list[str]
 
 
     def checkArgs(self, count: int, raiseError: bool = True) -> bool:
@@ -195,10 +196,7 @@ class ZValue:
         return value.isdigit() or (value.startswith("-") and value[1:].isdigit())
 
     def isBool(self, value: str) -> bool:
-        if value in ("1", "0", "1.0", "0.0", "", "~0", "~1"):
-            return True
-
-        return False
+        return value in ("1", "0", "1.0", "0.0", "", "~0", "~1")
 
 
     @property
@@ -302,6 +300,8 @@ class ZValue:
 
             first = varName.find("'")
             last = varName.rfind("'")
+            
+            index = ZValue("0", "INT")
 
             if first != -1 and last != -1 and first != last:
                 varName = varName[:first] + varName[first+1:last] + varName[last+1:]
@@ -317,19 +317,24 @@ class ZValue:
 
                 indexRaw = "".join(indexRaw.rsplit(">", 1))
 
-                index = ZValue("0", "INT")
+                
                 index.setValue(indexRaw, activeVars)
 
                 isList = True
 
 
             if isList:
-                listVar: LIST = activeVars.get(varName)
+                listVar = activeVars.get(varName) 
                 
                 if not listVar:
                     raise ZError(113)
-                    
-                returnValue = listVar.getValue(int(index.value)).value # type: ignore
+
+                if listVar.varType != "LIST" or not isinstance(listVar, LIST):
+                    raise ZError(112)
+                
+
+
+                returnValue = listVar.getValue(int(index.value)).value 
 
             else:
                 var = activeVars.get(varName)
@@ -341,7 +346,7 @@ class ZValue:
         
             
         
-        return returnValue # type: ignore
+        return returnValue
 
 
     def increment(self, incrementValueRaw: str, activeVars: ActiveVars) -> None:
@@ -448,8 +453,8 @@ def getRequiredArgs(function: Callable[..., Any]):
     ]
     return required_args
 
-def register(name: str = ""):
-    def wrapper(cls: type):
+def register[T: type](name: str = "") -> Callable[[T], T]:
+    def wrapper(cls: T) -> T:
         typeRegistry[name or cls.__name__] = cls
         return cls
     return wrapper
@@ -465,7 +470,7 @@ class Variable:
         self.value: ZValue
 
 
-        self.supportedVars: List[str] = [] # Supported Variables to change to
+        self.supportedVars: list[str] = [] # Supported Variables to change to
 
         self.functionRegistry: dict[str, Callable[..., Any]] = {}
         self.registerFunc({self.CT: "", self.debug: ""})
@@ -495,7 +500,7 @@ class Variable:
             
         oldVar: Variable = activeVars[cmd.name]
 
-        args: List|str = oldVar.onChange(targetVarType)
+        args: list|str = oldVar.onChange(targetVarType)
 
         if not isinstance(args, list):
             args = [args]
@@ -694,7 +699,7 @@ class PT(Variable):
     def setConstant(self, newStateRaw: str, activeVars: ActiveVars):
         self.constant.setValue(newStateRaw, activeVars)
 
-    def onChange(self, targetType: str) -> str|List[str]:    # pyright: ignore[reportIncompatibleMethodOverride]
+    def onChange(self, targetType: str) -> str|list[str]:    # pyright: ignore[reportIncompatibleMethodOverride]
         if targetType == "LIST":
             params = ["PT"]
             for char in self.value.value:
@@ -997,7 +1002,7 @@ class CO(Variable):
         
         try:
             result = bool(eval(self.compiledCondition))
-        except Exception: 
+        except Exception as _:   # noqa: BLE001
             raise ZError(111)
         
         self.value.formatValueToMatchType(result)
@@ -1173,7 +1178,7 @@ class MO(Variable):
 
         try:
             result = eval(self.compiledEquation)
-        except Exception: 
+        except Exception:  # noqa: BLE001
             raise ZError(111)
         
         self.value.setValue(str(result), activeVars)
@@ -1199,7 +1204,8 @@ class FUNC(Variable):
         self.disableVariableChange: ZValue = ZValue("~0", "BOOL")
 
         self.value: ZValue = ZValue("0.0", "FLOAT")
-        self.mo: MO # Is initialized Later
+
+        self.mo: MO
 
         self.firstTimeInit(cmd, activeVars)
                 
@@ -1214,13 +1220,15 @@ class FUNC(Variable):
             self.disableVariableChange.setValue(cmd.args[1], activeVars)
         
         if cmd.checkArgs(3, False):
-            mathObject: MO = activeVars.get(cmd.args[2])
+            mathObject = activeVars.get(cmd.args[2])
             if not mathObject:
                 raise ZError(113)
-            if isinstance(mathObject, MO):
-                self.mo = mathObject
-            else:
+                
+            if not isinstance(mathObject, MO):
                 raise ZError(112)
+                
+            self.mo = mathObject
+                
 
             self.autoCall(activeVars)
 
@@ -1243,8 +1251,9 @@ class FUNC(Variable):
         
         if not mathObject:
             raise ZError(113)
-        if mathObject.varType != "MO":
+        if mathObject.varType != "MO" or not isinstance(mathObject, MO):
             raise ZError(112)
+        
                        
         self.mo = mathObject
 
@@ -1266,7 +1275,7 @@ class RNG(Variable):
         self.supportedVars = ["INT", "FLOAT", "PT", "BOOL"]
 
         self.randomNumberType: ZValueType = "FLOAT"
-        self.allowedTypes: List[str] = ["INT", "FLOAT"]
+        self.allowedTypes: list[str] = ["INT", "FLOAT"]
 
         self.value: ZValue = ZValue("0", self.randomNumberType) # type:ignore
         self.rangeMin: ZValue = ZValue("0", self.randomNumberType)  # type:ignore
@@ -1359,15 +1368,15 @@ class LOOP(Variable):
         coName = ZValue("", "PT")
         coName.setValue(cmd.args[0], activeVars)
 
-        var: CO = activeVars.get(coName.value)
+        conditionalObject= activeVars.get(coName.value)
 
-        if not var:
+        if not conditionalObject:
             raise ZError(113)
             
-        if not isinstance(var, CO):
+        if not isinstance(conditionalObject, CO):
             raise ZError(112)
 
-        self.conditionalObject = var
+        self.conditionalObject = conditionalObject
         
         self.checkCondition(activeVars)
         
@@ -1466,9 +1475,11 @@ class FILE(Variable):
         targetVarName = ZValue("", "PT")
         targetVarName.setValue(cmd.args[0], activeVars)
 
-        targetVar: Union[None, LIST, PT] = activeVars.get(targetVarName.value)
+        targetVar = activeVars.get(targetVarName.value)
         if not targetVar:
             raise ZError(113)
+        if not isinstance(targetVar, PT) and not isinstance(targetVar, LIST):
+            raise ZError(112)
         
         with self.path.open("r") as f:
             content = f.readlines()
@@ -1479,22 +1490,18 @@ class FILE(Variable):
                 tempLines.append(line.lstrip().rstrip().removesuffix("\n"))
             content = tempLines.copy()
 
-        
+
             
-        match targetVar.varType:
-            case "LIST":
+        match targetVar:
+            case LIST() as targetVar:
                 listContent = []
                 for line in content:
                     listContent.append(ZValue(line, "PT"))
                     
                 targetVar.posValues = listContent
 
-            case "PT":
+            case PT() as targetVar:
                 targetVar.value.value = "".join(content)
-
-            case _:
-                raise ZError(112)
-
 
         activeVars.update({targetVar.name: targetVar})
         return activeVars
@@ -1532,11 +1539,11 @@ class LIST(Variable):
 
         self.pointer: ZValue = ZValue("1", "INT")
 
-        self.allowedValueTypes: List[str] = ["INT", "PT", "FLOAT"]
+        self.allowedValueTypes: list[str] = ["INT", "PT", "FLOAT"]
         self.valueType: ZValueType = "FLOAT"
 
-        self.posValues: List[ZValue] = []
-        self.negValues: List[ZValue] = []
+        self.posValues: list[ZValue] = []
+        self.negValues: list[ZValue] = []
 
 
         self.firstTimeInit(cmd, activeVars)
@@ -1742,9 +1749,9 @@ class BUILD_IN(Variable):
 
 
         if indexToAdd.value.startswith("-"):
-            return activeVars, ZIndex(index-int(indexToAdd.value.replace("-", ""))-1)
+            return activeVars, index-int(indexToAdd.value.replace("-", ""))-1
         else:
-            return activeVars, ZIndex(index+(int(indexToAdd.value)))
+            return activeVars, index+(int(indexToAdd.value))
             
     
     def jumpTo(self, cmd: ZCommand, activeVars: ActiveVars, index: ZIndex) -> tuple[ActiveVars, ZIndex]:
@@ -1868,7 +1875,7 @@ class AO(Variable):
 
         self.value: ZValue = ZValue("0", "INT") # Current position of the Animation
         self.delay: ZValue = ZValue("0", "FLOAT")
-        self.frames: List[ZValue] = []
+        self.frames: list[ZValue] = []
         self.doClearScreen: ZValue = ZValue("~0", "BOOL")
 
 
@@ -1911,7 +1918,7 @@ class AO(Variable):
         if listVar.varType != "LIST":
             raise ZError(113)
 
-        elementsListZValue: List[ZValue] = listVar.posValues  # pyright: ignore[reportAttributeAccessIssue]
+        elementsListZValue: list[ZValue] = listVar.posValues  # pyright: ignore[reportAttributeAccessIssue]
         elementsList = []
         for zvalue in elementsListZValue:
             elementsList.append(zvalue.value)
