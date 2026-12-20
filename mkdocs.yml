@@ -28,17 +28,10 @@ theme:
     - scheme: default
       toggle:
         icon: material/brightness-7
-        name: Switch to Alternate Mode
-      primary: pink
-      accent: deep purple
-
-    # Palette toggle for dark mode
-    - scheme: slate
-      toggle:
-        icon: material/brightness-4
-        name: Switch to OLED Mode
-      primary: purple
+        name: Switch to Dark Mode
+      primary: deep-purple
       accent: pink
+
 
     
 
