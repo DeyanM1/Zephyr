@@ -1,0 +1,29 @@
+items # LIST:INT|5|8|3;
+items ? SET:2;
+value # INT:;
+value ? w:'items';
+text # PT:;
+text ? w:'value';
+text ? push:;
+
+items ? SET:1;
+items ? w:9;
+value ? w:'items<1>';
+text ? w:'value';
+text ? push:;
+
+items ? SET:-1;
+items ? w:7;
+length # INT:;
+items ? LGTH:POS|length;
+text ? w:'length';
+text ? push:;
+items ? LGTH:NEG|length;
+text ? w:'length';
+text ? push:;
+
+items ? CVT:PT;
+copied # LIST:PT;
+items ? copy:copied;
+text ? w:'copied<2>';
+text ? push:;

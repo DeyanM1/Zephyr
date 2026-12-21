@@ -1,0 +1,8 @@
+left # INT:2;
+right # INT:1;
+condition # CO:('left' > 'right');
+branch # IF:condition;
+branch ? START:;
+trueMessage # PT:true branch;
+trueMessage ? push:;
+branch ? END:;

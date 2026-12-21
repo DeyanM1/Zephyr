@@ -1,0 +1,11 @@
+greeting # PT:Hello;
+greeting ? w:++| World;
+greeting ? push:;
+greeting ? insertAt:Hey |1;
+greeting ? push:;
+greeting ? w:--;
+greeting ? push:;
+
+placeholder # PT:Hello $name!;
+placeholder ? insertAt:World|$name;
+placeholder ? push:;

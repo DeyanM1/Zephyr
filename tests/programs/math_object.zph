@@ -1,0 +1,21 @@
+left # INT:8;
+right # INT:4;
+calculation # MO:('left' + 'right');
+result # INT:;
+text # PT:;
+
+result ? w:'calculation';
+text ? w:'result';
+text ? push:;
+calculation ? w:('left' - 'right');
+result ? w:'calculation';
+text ? w:'result';
+text ? push:;
+calculation ? w:('left' * 'right');
+result ? w:'calculation';
+text ? w:'result';
+text ? push:;
+calculation ? w:('left' / 'right');
+result ? w:'calculation';
+text ? w:'result';
+text ? push:;

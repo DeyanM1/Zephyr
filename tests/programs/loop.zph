@@ -1,0 +1,9 @@
+count # INT:0;
+limit # INT:3;
+condition # CO:('count' < 'limit');
+repeat # LOOP:condition;
+repeat ? START:;
+count ? w:++;
+repeat ? END:;
+repeat ? CT:PT;
+repeat ? push:;

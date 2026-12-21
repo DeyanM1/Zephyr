@@ -1,0 +1,28 @@
+a # INT:2;
+b # INT:3;
+c # INT:4;
+text # PT:;
+precedence # MO:('a' + 'b' * 'c');
+text ? w:'precedence';
+text ? push:;
+division # MO:(20 / 5 / 2);
+text ? w:'division';
+text ? push:;
+modulo # MO:(10 % 3);
+text ? w:'modulo';
+text ? push:;
+
+lower # INT:2;
+upper # INT:2;
+atLeast # CO:('lower' >= 2);
+atMost # CO:('upper' <= 2);
+different # CO:('lower' != 3);
+equal # CO:('lower' == 'upper');
+text ? w:'atLeast';
+text ? push:;
+text ? w:'atMost';
+text ? push:;
+text ? w:'different';
+text ? push:;
+text ? w:'equal';
+text ? push:;

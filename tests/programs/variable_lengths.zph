@@ -1,0 +1,20 @@
+text # PT:Zephyr;
+length # INT:;
+text ? LGTH:length;
+message # PT:;
+message ? w:'length';
+message ? push:;
+
+number # INT:1234;
+number ? LGTH:length;
+message ? w:'length';
+message ? push:;
+
+decimal # FLOAT:12.5;
+decimal ? LGTH:length;
+message ? w:'length';
+message ? push:;
+
+text ? CT:LIST;
+message ? w:'text<2>';
+message ? push:;

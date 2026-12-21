@@ -1,0 +1,15 @@
+left # INT:4;
+right # INT:2;
+condition # CO:('left' > 'right');
+result # PT:;
+result ? w:'condition';
+result ? push:;
+condition ? w:('left' < 'right');
+result ? w:'condition';
+result ? push:;
+condition ? w:('left' == 'right');
+result ? w:'condition';
+result ? push:;
+condition ? w:('left' != 'right');
+result ? w:'condition';
+result ? push:;

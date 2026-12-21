@@ -14,8 +14,6 @@ uv.lock
 *.zpkg
 site/
 uv.lock
-tests
 .temp.zph
 .temp.zsrc
 .directory
-test.py

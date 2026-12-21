@@ -1,0 +1,13 @@
+frames # LIST:PT|A|B;
+animation # AO:Start|0|~0;
+animation ? w:Next;
+animation ? wLIST:frames;
+animation ? setDelay:0;
+animation ? clearScreen:~0;
+animation ? display:;
+animation ? step:;
+animation ? display:;
+animation ? setIndex:2;
+animation ? display:;
+animation ? reset:;
+animation ? start:;

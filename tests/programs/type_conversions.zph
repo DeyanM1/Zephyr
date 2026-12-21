@@ -1,0 +1,18 @@
+integer # INT:42;
+integer ? CT:FLOAT;
+integer ? CT:PT;
+integer ? push:;
+
+decimal # FLOAT:3.5;
+decimal ? CT:PT;
+decimal ? push:;
+
+truth # BOOL:~1;
+truth ? CT:INT;
+truth ? CT:PT;
+truth ? push:;
+
+digits # PT:123;
+digits ? CT:INT;
+digits ? CT:PT;
+digits ? push:;

@@ -1,0 +1,8 @@
+index # LIST:INT|1|2;
+inner # LIST:INT|2|3;
+outer # LIST:INT|10|20|30;
+value # INT:;
+value ? w:'outer<'inner<'index<2>'>'>';
+text # PT:;
+text ? w:'value';
+text ? push:;

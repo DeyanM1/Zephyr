@@ -1,0 +1,16 @@
+fixed # INT:10|~1;
+fixed ? C:~0;
+fixed ? w:12;
+fixed ? CT:PT;
+fixed ? push:;
+
+text # PT:Zephyr;
+isInteger # BOOL:~0;
+message # PT:;
+text ? check:INT|isInteger;
+message ? w:'isInteger';
+message ? push:;
+text ? w:123;
+text ? check:INT|isInteger;
+message ? w:'isInteger';
+message ? push:;

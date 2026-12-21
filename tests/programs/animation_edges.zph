@@ -1,0 +1,9 @@
+animation # AO:Alpha|0.01|~0;
+animation ? w:Beta;
+animation ? setIndex:1;
+animation ? display:;
+animation ? setIndex:0;
+animation ? step:;
+animation ? step:;
+animation ? reset:;
+animation ? start:;

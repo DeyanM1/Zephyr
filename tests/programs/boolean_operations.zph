@@ -1,0 +1,8 @@
+active # BOOL:~1;
+active ? w:++;
+message # PT:;
+message ? w:'active';
+message ? push:;
+active ? w:--;
+message ? w:'active';
+message ? push:;

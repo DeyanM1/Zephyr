@@ -1,0 +1,9 @@
+__ ? wait:0;
+__ ? jump:1;
+skipped # PT:should not print;
+first # PT:relative jump;
+first ? push:;
+__ ? jumpTo:7;
+skippedAgain # PT:should not print;
+second # PT:absolute jump;
+second ? push:;

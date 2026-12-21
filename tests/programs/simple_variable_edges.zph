@@ -1,0 +1,16 @@
+negativeFloat # FLOAT:-2.5;
+negativeFloat ? w:--|1.5;
+negativeFloat ? CT:PT;
+negativeFloat ? push:;
+
+negativeBool # BOOL:~1;
+negativeBool ? w:--;
+negativeBool ? CT:PT;
+negativeBool ? push:;
+
+line # PT:A;
+line ? push:~0;
+line ? w:B;
+line ? push:~0;
+line ? w:C;
+line ? push:;

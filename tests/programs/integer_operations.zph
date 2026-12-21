@@ -1,0 +1,10 @@
+count # INT:5;
+count ? w:++;
+count ? w:++|4;
+count ? w:--|2;
+message # PT:;
+message ? w:'count';
+message ? push:;
+count ? w:--;
+message ? w:'count';
+message ? push:;

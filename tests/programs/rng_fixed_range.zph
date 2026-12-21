@@ -1,0 +1,16 @@
+integerRange # RNG:5|5|INT;
+integer # INT:;
+message # PT:;
+integer ? w:'integerRange';
+message ? w:'integer';
+message ? push:;
+integerRange ? w:7|7|INT;
+integer ? w:'integerRange';
+message ? w:'integer';
+message ? push:;
+
+floatRange # RNG:2.5|2.5|FLOAT;
+decimal # FLOAT:;
+decimal ? w:'floatRange';
+decimal ? CT:PT;
+decimal ? push:;

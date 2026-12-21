@@ -1,0 +1,23 @@
+file # FILE:file_management.txt;
+lines # LIST:PT;
+file ? cREAD:lines|~1;
+message # PT:;
+message ? w:'lines<1>';
+message ? push:;
+message ? w:'lines<2>';
+message ? push:;
+
+file ? w:next.txt;
+file ? cSET:beta;
+content # PT:;
+file ? cREAD:content|~1;
+content ? push:;
+
+file ? cFLUSH:;
+file ? cREAD:content|~1;
+content ? push:;
+file ? gRENAME:renamed.txt;
+file ? cSET:gamma;
+file ? cREAD:content|~1;
+content ? push:;
+file ? gDEL:;

@@ -1,0 +1,13 @@
+left # INT:1;
+right # INT:2;
+condition # CO:('left' > 'right');
+opposite # CO:('left' == 'right');
+branch # IF:condition;
+branch ? w:opposite;
+branch ? START:;
+trueMessage # PT:true branch;
+trueMessage ? push:;
+branch ? ELSE:;
+falseMessage # PT:false branch;
+falseMessage ? push:;
+branch ? END:;

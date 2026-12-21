@@ -1,0 +1,15 @@
+name # PT:;
+message # PT:;
+name ? INPUT:Name -> ;
+message ? w:'name';
+message ? push:;
+
+age # INT:;
+age ? INPUT:Age -> ;
+message ? w:'age';
+message ? push:;
+
+weight # FLOAT:;
+weight ? INPUT:Weight -> ;
+message ? w:'weight';
+message ? push:;

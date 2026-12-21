@@ -1,0 +1,9 @@
+count # INT:0;
+count ? w:++;
+condition # CO:('count' < 3);
+branch # IF:condition;
+branch ? START:;
+__ ? jump:-4;
+branch ? END:;
+count ? CT:PT;
+count ? push:;

@@ -1,0 +1,25 @@
+index # INT:2;
+items # LIST:INT|10|20|30;
+message # PT:;
+message ? w:'items<'index'>';
+message ? push:;
+items ? SET:'index';
+items ? w:25;
+message ? w:'items<2>';
+message ? push:;
+
+items ? SET:-1;
+items ? w:-7;
+message ? w:'items<-1>';
+message ? push:;
+
+indices # LIST:INT|1|2|3;
+target # LIST:INT|0|0|0;
+indices ? copy:target;
+message ? w:'target<2>';
+message ? push:;
+
+chars # PT:Zephyr;
+chars ? CT:LIST;
+message ? w:'chars<2>';
+message ? push:;

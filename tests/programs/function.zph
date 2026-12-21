@@ -1,0 +1,30 @@
+left # INT:4;
+right # INT:8;
+calculation # MO:('left' + 'right');
+calculate # FUNC:RES|~0|calculation;
+result # INT:;
+text # PT:;
+
+calculate ? call:;
+result ? w:'calculate';
+text ? w:'result';
+text ? push:;
+
+left ? w:++;
+calculate ? call:;
+result ? w:'calculate';
+text ? w:'result';
+text ? push:;
+
+snapshot # FUNC:RES|~1|calculation;
+left ? w:++;
+snapshot ? call:;
+result ? w:'snapshot';
+text ? w:'result';
+text ? push:;
+
+otherCalculation # MO:('left' * 'right');
+snapshot ? w:otherCalculation;
+result ? w:'snapshot';
+text ? w:'result';
+text ? push:;

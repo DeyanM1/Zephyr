@@ -1,0 +1,5 @@
+temperature # FLOAT:20.0;
+temperature ? w:++|0.5;
+temperature ? w:--|2.5;
+temperature ? CT:PT;
+temperature ? push:;

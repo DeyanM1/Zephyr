@@ -1,0 +1,18 @@
+value # PT:3.5;
+isFloat # BOOL:~0;
+isBool # BOOL:~1;
+message # PT:;
+value ? check:FLOAT|isFloat;
+message ? w:'isFloat';
+message ? push:;
+value ? check:BOOL|isBool;
+message ? w:'isBool';
+message ? push:;
+
+value ? w:1;
+value ? check:BOOL|isBool;
+message ? w:'isBool';
+message ? push:;
+value ? check:FLOAT|isFloat;
+message ? w:'isFloat';
+message ? push:;
