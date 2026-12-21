@@ -193,13 +193,13 @@ message ? push:;                 § Output: Mr. Hello
 
 ### Inserting Text at PlaceHolder
 
-Inserting text at a placeholder in the original Text
+Inserting text at a placeholder
 
 ```zephyr
-<name> ? insertAt:<* placeholder>|<* text>;
+<name> ? insertAt:<* value>|<* placeholder>;
 
 message # PT:Hello $a!;
-message ? insertAt:$a|World;  § Insert World at the $a
+message ? insertAt:World|$a;  § Insert World at the $a
 message ? push:;              § Output: Hello World!
 ```
 

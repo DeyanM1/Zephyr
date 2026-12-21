@@ -1,12 +1,24 @@
+§ -------------------------------------
+§ --------    Math Game     -----------
+§ --------    By Deyan      -----------
+§ -------------------------------------
+
+
 __ ? LIB:system.py;
 system # SYSTEM:;
 
-blank # PT: ;
 exit # PT:exit;
 
-
-messageWin # PT:Correct answer with tries: ;
+blank # PT: ;
+welcomeMessage # PT:Welcome to The Math Game!;
+messageWin # PT:Congratulations, you won with $a tries!;
 messageLose # PT:Wrong answer try again.;
+errorMessage # PT:Entered guess must be valid decimal number!;
+
+blank ? push:;
+welcomeMessage ? push:;
+blank ? push:;
+
 
 
 number_A # RNG:1|100|INT;
@@ -42,28 +54,37 @@ if4 ? START:;
     operator ? w:/;
 if4 ? END:;
 
-equationPrint # PT:-> ;
-equationPrint ? w:++|'number_A;
-equationPrint ? w:++| ;
-equationPrint ? w:++|'operator;
-equationPrint ? w:++| ;
-equationPrint ? w:++|'number_B;
+equationPrint # PT:----> $a $b $c <----;
+equationPrint ? insertAt:'number_A'|$a;
+equationPrint ? insertAt:'operator'|$b;
+equationPrint ? insertAt:'number_B'|$c;
 
 equationPrint ? push:;
 
 
 
 
-userResult # PT:0;
-userResult ? INPUT:-> ;
+userResult # PT:;
+userResult ? INPUT:Enter guess or exit > ;
 
 userExitCO # CO:('userResult' == 'exit');
 userExitIF # IF:userExitCO;
 userExitIF ? START:;
     system ? quit:0;
-userExitIF ? ELSE:;
-    userResult ? CT:FLOAT;
 userExitIF ? END:;
+
+isNum # BOOL:~0;
+userResult ? check:FLOAT|isNum;
+isNum ? w:++; § Flip bool to negate condition
+
+isNumCO # CO:('isNum');
+isNumIF # IF:isNumCO;
+isNumIF ? START:;
+  errorMessage ? push:;
+  __ ? jump:-14;
+isNumIF ? END:;
+
+userResult ? CT:FLOAT;
 
 mo # MO:('number_A' 'operator' 'number_B');
 
@@ -73,10 +94,10 @@ if ? START:;
 
     messageLose ? push:;
     tries ? w:++;
-    __ ? jump:-15;
+    __ ? jump:-23;
 
 if ? ELSE:;
-    messageWin ? w:++|'tries';
+    messageWin ? insertAt:'tries'|$a;
+    blank ? push:;
     messageWin ? push:;
-    __ ? jumpTo:3;
 if ? END:;
