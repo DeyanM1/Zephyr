@@ -1,39 +1,122 @@
-message # PT:Welcome to the Calculator! enter exit to leave!;
+§ -------------------------------------
+§ -------- simpleCalculator -----------
+§ --------    By Deyan      -----------
+§ -------------------------------------
+
+__ ? LIB:system.py;
+system # SYSTEM:;
+
+welcomeMessage # PT:Welcome to the Calculator! enter exit to leave!;
+errorMessage # PT:Please only enter valid decimal Numbers!;
+errorMessage2 # PT:Please only enter valid operators!;
 exit # PT:exit;
 blank # PT:;
 
-message ? push:;
-outputMessage # PT:-> ;
+welcomeMessage ? push:;
+outputMessage # PT:->  $a $c $b = $d;
 
 
 a # PT:;
 b # PT:;
 operator # PT:;
 
-a ? INPUT:Num1 -> ;
+op1 # PT:+;
+op2 # PT:-;
+op3 # PT:/;
+op4 # PT:*;
+
+
+
+
+§ ============================ A Input Handling ============
+a ? INPUT:Number 1 -> ;
+
 
 § Detect if a is exit
-ifCO # CO:('a'=='exit');
-if # IF:ifCO;
-if ? START:;
-    __ ? jump:99;
-if ? END:;
+exitIFCO # CO:('a'=='exit');
+exitIF # IF:exitIFCO;
 
-§ Continue input logic
+exitIF ? START:;
+  system ? quit:0;
+exitIF ? END:;
+
+
+testA # BOOL:~0;
+a ? check:FLOAT|testA;
+testA ? w:++; §Toggle to invert condition
+testACO # CO:('testA');
+testAIF # IF:testACO;
+testAIF ? START:;
+  errorMessage ? push:;
+  __ ? jump:-13;
+testAIF ? END:;
+
+
+
+§ ========================= OP Input Handling ============
 operator ? INPUT:operator -> ;
-b ? INPUT:Num2 -> ;
 
-§ build and calculate equation
-a ? CT:INT;
-b ? CT:INT;
+exitIFCO2 # CO:('operator'=='exit');
+exitIF2 # IF:exitIFCO2;
+exitIF2 ? START:;
+  system ? quit:0;
+exitIF2 ? END:;
+
+if1CO # CO:('operator' != 'op1');
+if2CO # CO:('operator' != 'op2');
+if3CO # CO:('operator' != 'op3');
+if4CO # CO:('operator' != 'op4');
+
+if1 # IF:if1CO;
+if2 # IF:if2CO;
+if3 # IF:if3CO;
+if4 # IF:if4CO;
+
+if1 ? START:;
+  if2 ? START:;
+    if3 ? START:;
+      if4 ? START:;
+        errorMessage2 ? push:;
+        __ ? jump:-19;
+      if4 ? END:;
+    if3 ? END:;
+  if2 ? END:;
+if1 ? END:;
+
+
+§ ========================== B Input Handling ============
+b ? INPUT:Number 2 -> ;
+
+exitIFCO3 # CO:('b'=='exit');
+exitIF3 # IF:exitIFCO3;
+exitIF3 ? START:;
+  system ? quit:0;
+exitIF3 ? END:;
+
+testB # BOOL:~0;
+b ? check:FLOAT|testB;
+testB ? w:++; §Toggle to invert condition
+testBCO # CO:('testB');
+testBIF # IF:testBCO;
+testBIF ? START:;
+  errorMessage ? push:;
+  __ ? jump:-13;
+testBIF ? END:;
+
+
+§ ============================ Calculating Final Equation ===
+a ? CT:FLOAT;
+b ? CT:FLOAT;
 mo # MO:('a' 'operator' 'b');
 mo ? CT:PT;
 
 § print the message
-outputMessage ? w:++|'mo';
+outputMessage ? insertAt:'a'|$a;
+outputMessage ? insertAt:'b'|$b;
+outputMessage ? insertAt:'operator'|$c;
+outputMessage ? insertAt:'mo'|$d;
+
 outputMessage ? push:;
 blank ? push:;
 
-
-§ Jump to beginning to repeat.
-__ ? jumpTo:5;
+__ ? jumpTo:9;

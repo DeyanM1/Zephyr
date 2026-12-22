@@ -1,0 +1,150 @@
+§ -------------------------------------
+§ ---------- Tic-Tac-Toe --------------
+§ ------------ By Deyan ---------------
+§ -------------------------------------
+
+
+
+blank # PT: ;
+fieldNotEmptyErr # PT:Field is not empty please try again!;
+O # PT:O;
+ttMsg # PT:     # Tic-Tac-Toe #
+
+_turnMessage # PT:  Its $1 turn!;
+turnMessage # PT: Its $1 turn!;
+
+
+
+§ ============= GLOBAL DEFINE ===========
+
+l1 # PT:      .-----------.;
+l2 # PT:     / $1 / $2 / $3 /
+l3 # PT:    /-----------/;
+l4 # PT:   / $4 / $5 / $6 /
+l5 # PT:  /-----------/;
+l6 # PT: / $7 / $8 / $9 /
+l7 # PT:´-----------´;
+
+
+
+_l2 # PT:'l2';
+_l4 # PT:'l4';
+_l6 # PT:'l6';
+
+
+
+currentTurn # PT:X;
+countTurns # INT:1;
+board # LIST:PT| | | | | | | | | ;
+
+
+
+
+§ #### Print Board ########
+
+
+
+
+
+
+mainCO # CO:('countTurns'<=9);
+mainLOOP # LOOP:mainCO;
+mainLOOP ? START:;
+
+  ao # AO: |0|~1;
+  ao ? start:;
+  
+
+  ttMsg ? push:;
+  blank ? push:;
+
+  l2 ? w:'_l2';
+  l4 ? w:'_l4';
+  l6 ? w:'_l6';
+  
+  l2 ? insertAt:'board<1>'|$1;
+  l2 ? insertAt:'board<2>'|$2;
+  l2 ? insertAt:'board<3>'|$3;
+  l4 ? insertAt:'board<4>'|$4;
+  l4 ? insertAt:'board<5>'|$5;
+  l4 ? insertAt:'board<6>'|$6;
+  l6 ? insertAt:'board<7>'|$7;
+  l6 ? insertAt:'board<8>'|$8;
+  l6 ? insertAt:'board<9>'|$9;
+  
+  l1 ? push:;
+  l2 ? push:;
+  l3 ? push:;
+  l4 ? push:;
+  l5 ? push:;
+  l6 ? push:;
+  l7 ? push:;
+
+  turnMessage ? insertAt:'currentTurn'|$1;
+  turnMessage ? push:;
+  turnMessage ? w:'_turnMessage';
+
+  blank ? push:;
+
+  
+  input # PT:;
+  input ? INPUT:-> ;
+  
+  
+  § check if empty
+  fieldVal # PT:'board<'input'>';
+  checkEmpty # CO:('fieldVal'!='blank');
+  checkEmptyIF # IF:checkEmpty;
+  checkEmptyIF ? START:;
+    fieldNotEmptyErr ? push:; 
+    __ ? jump:-8;
+  checkEmptyIF ? END:;
+  
+  board ? SET:'input';
+  board ? w:'currentTurn';
+  
+  
+  § Switch current Turn
+  switchTurnCO # CO:('currentTurn'=='O');
+  switchTurnIF # IF:switchTurnCO;
+  switchTurnIF ? START:;
+    currentTurn ? w:X;
+  switchTurnIF ? ELSE:;
+    currentTurn ? w:O;
+  switchTurnIF ? END:;
+  
+  § Add 1 to count turns
+  countTurns ? w:++;
+
+mainLOOP ? END:;
+
+
+
+ao # AO: |0|~1;
+ao ? start:;
+
+
+ttMsg ? push:;
+blank ? push:;
+
+l2 ? w:'_l2';
+l4 ? w:'_l4';
+l6 ? w:'_l6';
+
+l2 ? insertAt:'board<1>'|$1;
+l2 ? insertAt:'board<2>'|$2;
+l2 ? insertAt:'board<3>'|$3;
+l4 ? insertAt:'board<4>'|$4;
+l4 ? insertAt:'board<5>'|$5;
+l4 ? insertAt:'board<6>'|$6;
+l6 ? insertAt:'board<7>'|$7;
+l6 ? insertAt:'board<8>'|$8;
+l6 ? insertAt:'board<9>'|$9;
+
+l1 ? push:;
+l2 ? push:;
+l3 ? push:;
+l4 ? push:;
+l5 ? push:;
+l6 ? push:;
+l7 ? push:;

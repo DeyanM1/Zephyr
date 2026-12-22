@@ -36,3 +36,6 @@
 - [ ] fix LOOP docs
 - [ ] update all types docs
 - [ ] interactive mode shouldnt fully crash on syntax or logical error
+- [ ] multiple conditions in one CO seperated by |> <| so : ('a'>'b'<|'b'=='c'); -> |> = Or; <| = And; exclemation mark at beginninf of co should invert it totally so (!'a'!='b') --> ('a'='b')
+- [ ] when float outputs clear .0
+- [ ] add better error for LOOP/IF Missing END segment
