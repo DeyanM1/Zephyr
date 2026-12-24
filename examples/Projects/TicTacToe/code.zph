@@ -8,11 +8,19 @@
 blank # PT: ;
 fieldNotEmptyErr # PT:Field is not empty please try again!;
 O # PT:O;
+X # PT:X;
+N # PT:N;
 ttMsg # PT:     # Tic-Tac-Toe #
 
 _turnMessage # PT:  Its $1 turn!;
 turnMessage # PT: Its $1 turn!;
 
+
+winnerCond1 # PT:XXX;
+winnerCond2 # PT:OOO;
+winnermsgX # PT:Congratulations! X has won!;
+winnermsgO # PT:Congratulations! O has won!;
+drawmsg # PT:The game ended in a draw!;
 
 
 § ============= GLOBAL DEFINE ===========
@@ -32,7 +40,7 @@ _l4 # PT:'l4';
 _l6 # PT:'l6';
 
 
-
+winner # PT:N;
 currentTurn # PT:X;
 countTurns # INT:1;
 board # LIST:PT| | | | | | | | | ;
@@ -102,6 +110,93 @@ mainLOOP ? START:;
   
   board ? SET:'input';
   board ? w:'currentTurn';
+
+
+
+  § =================== check for winner =========================
+   
+  lines # LIST:PT;
+  linesPOS # INT:1;
+
+  § rows
+  index # INT:1;
+  rowsCO # CO:('index'<10);
+  rowsLOOP # LOOP:rowsCO;
+  rowsLOOP ? START:;
+    line # PT:'board<'index'>';
+    index ? w:++;
+    line ? w:++|'board<'index'>';
+    index ? w:++;
+    line ? w:++|'board<'index'>';
+    index ? w:++;
+
+    lines ? SET:'linesPOS';
+    lines ? w:'line';
+    linesPOS ? w:++;
+  
+  rowsLOOP ? END:;
+
+
+  § columns
+  start # INT:1;
+  columnsCO # CO:('start'<4);
+  columnsLOOP # LOOP:columnsCO;
+  columnsLOOP ? START:;
+    index # INT:'start';
+    line # PT:'board<'index'>';
+    index ? w:++|3;
+    line ? w:++|'board<'index'>';
+    index ? w:++|3;
+    line ? w:++|'board<'index'>';
+    
+    lines ? SET:'linesPOS';
+    lines ? w:'line';
+    linesPOS ? w:++;
+    start ? w:++;
+  columnsLOOP ? END:;
+
+  § diagonal top left to bottom right
+  line # PT:'board<1>';
+  line ? w:++|'board<5>'
+  line ? w:++|'board<9>'
+  lines ? SET:'linesPOS';
+  lines ? w:'line';
+  linesPOS ? w:++;
+
+  §diagonal top right to bottom left
+  line # PT:'board<3>';
+  line ? w:++|'board<5>'
+  line ? w:++|'board<7>'
+  lines ? SET:'linesPOS';
+  lines ? w:'line';
+
+  lines ? debug:;
+
+
+  § winner detection
+
+  i # INT:1;
+  iCO # CO:('i'<9);
+  iLOOP # LOOP:iCO;
+  iLOOP ? START:;
+    iIF1CO # CO:('lines<'i'>' == 'winnerCond1');
+    iIF1 # IF:iIF1CO;
+    iIF1 ? START:;
+      § X WON  
+      winner ? w:X;
+      countTurns ? w:10;
+    iIF1 ? END:;
+       
+    iIF2CO # CO:('lines<'i'>' == 'winnerCond2');
+    iIF2 # IF:iIF2CO;
+    iIF2 ? START:;
+      § 0 WON  
+      winner ? w:O;
+      countTurns ? w:10;
+    iIF2 ? END:;
+    
+    i ? w:++;
+  iLOOP ? END:;
   
   
   § Switch current Turn
@@ -148,3 +243,23 @@ l4 ? push:;
 l5 ? push:;
 l6 ? push:;
 l7 ? push:;
+
+
+
+winnerCO1 # CO:('winner'=='X')
+winnerIF1 # IF:winnerCO1;
+winnerIF1 ? START:;
+  winnermsgX ? push:;
+winnerIF1 ? END:;
+
+winnerCO2 # CO:('winner'=='O')
+winnerIF2 # IF:winnerCO2;
+winnerIF2 ? START:;
+  winnermsgO ? push:;
+winnerIF2 ? END:;
+
+winnerCO3 # CO:('winner'=='N')
+winnerIF3 # IF:winnerCO3;
+winnerIF3 ? START:;
+  drawmsg ? push:;
+winnerIF3 ? END:;
