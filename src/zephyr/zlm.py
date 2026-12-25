@@ -16,7 +16,6 @@ from packaging.version import InvalidVersion, Version
 from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
-import zephyr
 
 ENV_VAR = "ZEPHYR_LIB_PATH"
 NAME_PATTERN = r"[A-Za-z0-9][A-Za-z0-9._-]*"
@@ -63,22 +62,28 @@ def describeError(e: Exception) -> str:
 # ---------- Package commands ----------
 
 @app.command()
-def install(libraries: list[str] | None = typer.Argument(None), path: PathOpt = None, global_flag: GlobalOpt = False):
+def install(libraries: list[str] = typer.Argument(None), path: PathOpt = None, global_flag: GlobalOpt = False):
     """Install libraries."""
-    printInfo("Installing libraries is not implemented yet")
+    for library in libraries:
+        installLibrary(library, global_flag, path)
 
 
 @app.command()
 def remove(libraries: list[str] = typer.Argument(...), path: PathOpt = None, global_flag: GlobalOpt = False):
     """Remove libraries."""
-    printInfo("Removing libraries is not implemented yet")
+    for library in libraries:
+        removeLibrary(library, global_flag, path)
 
 
 @app.command()
-def update(libraries: list[str] | None = typer.Argument(None), path: PathOpt = None, global_flag: GlobalOpt = False):
+def update(path: PathOpt = None, global_flag: GlobalOpt = False):
     """Update libraries."""
-    printInfo("Updating libraries is not implemented yet")
+    updateLibraries(global_flag, path)
 
+@app.command("list")
+def listLibs(global_flag: GlobalOpt = False):
+    """List libraries"""
+    listLibraries(global_flag)
 
 # ---------- Registry commands ----------
 
@@ -118,6 +123,251 @@ def registry_update():
         raise typer.Exit(1)
 
 
+
+# ---------- Library actions ---------
+
+def validateLibrary(data) -> None:
+    if not isinstance(data, dict):
+        raise RegistryError("Library must be a JSON object")
+
+    for key in ("name", "url", "version"):
+        if not isinstance(data.get(key), str):
+            raise RegistryError(f"Field '{key}' is missing or not a string")
+
+    # the name is used as a file name
+    if not re.fullmatch(NAME_PATTERN, data["name"]):
+        raise RegistryError(f"Unsafe library name: {data['name']!r}")
+
+    try:
+        Version(data["version"])
+    except InvalidVersion as e:
+        raise RegistryError(f"Invalid version: {data['version']!r}") from e
+
+
+def validateInstalledLibrary(data) -> None:
+    if not isinstance(data, dict):
+        raise RegistryError("Library must be a JSON object")
+
+    for key in ("name", "version", "registry"):
+        if not isinstance(data.get(key), str):
+            raise RegistryError(f"Field '{key}' is missing or not a string")
+
+    # the name is used as a file name
+    if not re.fullmatch(NAME_PATTERN, data["name"]):
+        raise RegistryError(f"Unsafe library name: {data['name']!r}")
+
+    try:
+        Version(data["version"])
+    except InvalidVersion as e:
+        raise RegistryError(f"Invalid version: {data['version']!r}") from e
+
+
+def loadLocalLibraries(path: Path) -> list:
+    if not path.exists():
+        return []  # first run
+
+    try:
+        with path.open("r", encoding="utf-8") as f:
+            index = json.load(f)
+    except ValueError as e:  # broken JSON or encoding
+        raise RegistryError(f"{path} is corrupted: {e}") from e
+
+    if not isinstance(index, list):
+        raise RegistryError(f"{path} must contain a list")
+
+    for entry in index:
+        validateInstalledLibrary(entry)
+
+    return index
+
+
+def fetchNewLibrary(name: str) -> dict:
+    zephyrPath = getZephyrPath()
+    registryPath = zephyrPath / "registries"
+    localRegistry = loadLocalRegistry(zephyrPath / "registry.json")
+
+    for entry in localRegistry:
+        registryFile = registryPath / f"{entry['name']}.json"
+
+        try:
+            with registryFile.open("r", encoding="utf-8") as f:
+                registryData = json.load(f)
+        except (OSError, ValueError) as e:
+            raise RegistryError(f"Could not read registry '{entry['name']}': {e}") from e
+
+        validateRegistry(registryData)
+
+        libraries = registryData.get("registry")
+        if not isinstance(libraries, list):
+            raise RegistryError(f"Registry '{entry['name']}' has an invalid library list")
+
+        for library in libraries:
+            validateLibrary(library)
+            if library["name"] == name:
+                return {**library, "registry": entry["name"]}
+
+    raise RegistryError(f"Library '{name}' was not found in any installed registry")
+
+
+def installLibrary(
+    name: str,
+    global_flag: bool,
+    updateName: str | None = None,
+    path: Path | str | None = None ) -> bool:
+    """Install a library from an installed registry. If updateName is set, update that library."""
+    try:
+        if updateName is None:
+            printStatus(Fore.MAGENTA, "INSTALLING", f"Installing library: {name}")
+        else:
+            printStatus(Fore.MAGENTA, "UPDATING", f"Updating library: {updateName}")
+
+        zephyrPath = getZephyrPath()
+        if global_flag:
+            folderPath = zephyrPath / "libraries"
+            indexPath = zephyrPath / "libraries.json"
+        else:
+            basePath = (Path(path) if path else Path.cwd()) / ".zephyr"
+            folderPath = basePath / "libraries"
+            indexPath = basePath / "libraries.json"
+
+        localLibraries = loadLocalLibraries(indexPath)
+        new = fetchNewLibrary(name)
+        libName, version = new["name"], new["version"]
+        old = next((e for e in localLibraries if e["name"] == libName), None)
+
+        if updateName is None:  # normal install
+            if old:
+                raise RegistryError(f"A library named '{libName}' is already installed")
+        else:  # update
+            if old is None or libName != updateName:
+                raise RegistryError(f"Expected installed library '{updateName}', got '{libName}'")
+            if Version(version) <= Version(old["version"]):
+                raise RegistryError(f"Version {version} is not newer than {old['version']}")
+
+        try:
+            response = requests.get(new["url"], timeout=10)
+            response.raise_for_status()
+        except requests.RequestException as e:
+            raise RegistryError(f"Request failed: {e}") from e
+
+        localLibraries = [e for e in localLibraries if e is not old]
+        localLibraries.append({"name": libName, "version": version, "registry": new["registry"]})
+
+        # local install creates .zephyr/libraries automatically
+        if not global_flag:
+            folderPath.mkdir(parents=True, exist_ok=True)
+
+        # library file first, so the index never points to a missing file
+        (folderPath / f"{libName}.py").write_text(response.text, encoding="utf-8")
+        writeJson(indexPath, localLibraries)
+
+        action = "installed" if updateName is None else "updated"
+        printComplete(f"Successfully {action} {libName} {version}")
+        return True
+
+    except Exception as e:
+        printFailed(f"{name}: {describeError(e)}")
+        return False
+
+
+def removeLibrary(name: str, global_flag: bool, path: Path | str | None = None) -> bool:
+    try:
+        printStatus(Fore.MAGENTA, "REMOVING", f"Removing library: {name}")
+        zephyrPath = getZephyrPath()
+        if global_flag:
+            folderPath = zephyrPath / "libraries"
+            indexPath = zephyrPath / "libraries.json"
+        else:
+            basePath = (Path(path) if path else Path.cwd()) / ".zephyr"
+            folderPath = basePath / "libraries"
+            indexPath = basePath / "libraries.json"
+
+        localLibraries = loadLocalLibraries(indexPath)
+        entry = next((e for e in localLibraries if e["name"] == name), None)
+        if entry is None:
+            raise RegistryError("Library is not installed")
+
+        # index first, then the file (reverse order of installing)
+        writeJson(indexPath, [e for e in localLibraries if e is not entry])
+        (folderPath / f"{entry['name']}.py").unlink(missing_ok=True)
+
+        printComplete(f"Successfully removed {entry['name']}")
+        return True
+
+    except Exception as e:
+        printFailed(f"{name}: {describeError(e)}")
+        return False
+
+
+def listLibraries(global_flag: bool, path: Path | str | None = None) -> bool:
+    try:
+        zephyrPath = getZephyrPath()
+        if global_flag:
+            indexPath = zephyrPath / "libraries.json"
+        else:
+            basePath = (Path(path) if path else Path.cwd()) / ".zephyr"
+            indexPath = basePath / "libraries.json"
+
+        localLibraries = loadLocalLibraries(indexPath)
+
+        if not localLibraries:
+            printInfo("No libraries installed")
+            return True
+
+        table = Table(title="Installed Libraries")
+        table.add_column("Name", style="cyan", no_wrap=True)
+        table.add_column("Version", style="green", justify="right")
+        table.add_column("Registry", style="blue", overflow="fold")
+
+        for entry in sorted(localLibraries, key=lambda e: e["name"].casefold()):
+            table.add_row(escape(entry["name"]), escape(entry["version"]), escape(entry["registry"]))
+
+        Console().print(table)
+        return True
+
+    except Exception as e:
+        printFailed(describeError(e))
+        return False
+
+
+def updateLibraries(global_flag: bool, path: Path | str | None = None) -> bool:
+    try:
+        zephyrPath = getZephyrPath()
+        if global_flag:
+            indexPath = zephyrPath / "libraries.json"
+        else:
+            basePath = (Path(path) if path else Path.cwd()) / ".zephyr"
+            indexPath = basePath / "libraries.json"
+
+        localLibraries = loadLocalLibraries(indexPath)
+    except Exception as e:
+        printFailed(f"Could not load libraries: {describeError(e)}")
+        return False
+
+    updated = current = failed = 0
+
+    for entry in localLibraries:
+        name = entry["name"]
+        try:
+            remote = fetchNewLibrary(name)
+
+            if Version(remote["version"]) <= Version(entry["version"]):
+                printInfo(f"{name} is up to date")
+                current += 1
+            elif installLibrary(name, global_flag, updateName=name, path=path):
+                updated += 1
+            else:
+                failed += 1
+
+        except Exception as e:  # one broken library must not stop the others
+            printFailed(f"{name}: {describeError(e)}")
+            failed += 1
+
+    print()
+    printComplete(f"Updated: {updated}, up to date: {current}, failed: {failed}")
+    return failed == 0
+
+    
 # ---------- Registry files ----------
 
 def validateRegistry(data) -> None:
