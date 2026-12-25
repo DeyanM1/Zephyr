@@ -19,7 +19,11 @@ requires-python = ">=3.14"
 dependencies = [
     "colorama>=0.4.6",
     "requests>=2.32.5",
-    "pyreadline3>=3.5.6; sys_platform == 'win32'"
+    "pyreadline3>=3.5.6; sys_platform == 'win32'",
+    "typer>=0.29.5",
+    "packaging>=26.3",
+    "regex>=2026.12.23",
+    "rich>=15.0.0",
 ]
 
 [project.urls]

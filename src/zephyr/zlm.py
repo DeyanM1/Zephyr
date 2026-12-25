@@ -1,269 +1,410 @@
 # Zephyr Library Manager
 
-import argparse
-from pathlib import Path
-import requests
-from colorama import Fore
+
+import json
 import os
 import platform
+import re
 import subprocess
+from pathlib import Path
+from typing import Annotated
 
-def install(libs: list[str], path: Path):  
-    url = "https://raw.githubusercontent.com/DeyanM1/ZephyrLibraries/refs/heads/main/lib/"
+import requests
+import typer
+from colorama import Fore, just_fix_windows_console
+from packaging.version import InvalidVersion, Version
+from rich.console import Console
+from rich.markup import escape
+from rich.table import Table
+import zephyr
 
-    if not (path / "base.py").exists():
-        libs.insert(0, "base.py")
+ENV_VAR = "ZEPHYR_LIB_PATH"
+NAME_PATTERN = r"[A-Za-z0-9][A-Za-z0-9._-]*"
 
-    libsToInstallCount = len(libs)
-    successInstalledLibsCount = 0
-    for library in libs:
-        library = library.replace("\n", "")
-        library = library.lstrip().rstrip()
-        
-        print(f"{Fore.MAGENTA}[INSTALL] Installing {library}{Fore.RESET}")
-        newPath = path / library
+app = typer.Typer(help="Install, remove or update libraries.", no_args_is_help=True, context_settings={"help_option_names": ["-h", "--help"]})
+registry = typer.Typer(help="Manage library registries.", no_args_is_help=True)
+app.add_typer(registry, name="registry")
 
-        response = requests.get(url + library)
-        
-        if response.status_code == 200:
-            # Get the content of the file
-            file_content = response.text
-            with newPath.open("w") as w:
-                w.writelines(file_content)
-
-            with (path / "libs.txt").open("r") as f:
-                contentLibs = f.readlines()
-
-            if f"{library}\n" not in contentLibs:
-                contentLibs.append(f"{library}\n")
-
-            with (path / "libs.txt").open("w") as f:
-                f.writelines(contentLibs)
-
-            print(f"{Fore.GREEN}[COMPLETE] Installed {library}{Fore.RESET}")
-            successInstalledLibsCount += 1
-                
-        else:
-            print(f"{Fore.RED}[ERROR] Failed to install {library}. Status code: {response.status_code}{Fore.RESET}")
-
-    print(f"\n{Fore.GREEN}[COMPLETE] Successfully installed {successInstalledLibsCount}/{libsToInstallCount}{Fore.RESET}")
-
-def remove(libs: list[str], path: Path):
-
-    with (path / "libs.txt").open("r") as f:
-        libFileLibs = f.readlines()
+# Only used by the package commands
+PathOpt = Annotated[str | None, typer.Option("--path", help="Specify a custom path.")]
+GlobalOpt = Annotated[bool, typer.Option("--global", help="Perform the operation globally.")]
 
 
-    libsToRemoveCount = len(libs)
-    libsRemoved = 0
-
-    for library in libs:
-        fileToRemove = path / library
+class RegistryError(Exception):
+    pass
 
 
-        if fileToRemove.exists():
-            fileToRemove.unlink()
+# ---------- Output ----------
 
-            libFileLibs.remove(f"{library}\n")
-            print(f"{Fore.GREEN}[COMPLETE] Removed {library}{Fore.RESET}")
-            libsRemoved += 1
-        else:
-            print(f"{Fore.RED}[ERROR] Failed to remove {library}. library not found{Fore.RESET}")
+def printStatus(color: str, tag: str, message: str) -> None:
+    print(f"{color}[{tag}] {message}{Fore.RESET}")
 
-    with (path / "libs.txt").open("w") as f:
-        f.writelines(libFileLibs)
 
+def printInfo(message: str) -> None:
+    printStatus(Fore.YELLOW, "INFO", message)
+
+
+def printComplete(message: str) -> None:
+    printStatus(Fore.GREEN, "COMPLETE", message)
+
+
+def printFailed(message: str) -> None:
+    printStatus(Fore.RED, "FAILED", message)
+
+
+def describeError(e: Exception) -> str:
+    if isinstance(e, RegistryError):
+        return str(e)
+    if isinstance(e, OSError):
+        return f"File system error: {e}"
+    return f"Unexpected error: {type(e).__name__}: {e}"
+
+
+# ---------- Package commands ----------
+
+@app.command()
+def install(libraries: list[str] | None = typer.Argument(None), path: PathOpt = None, global_flag: GlobalOpt = False):
+    """Install libraries."""
+    printInfo("Installing libraries is not implemented yet")
+
+
+@app.command()
+def remove(libraries: list[str] = typer.Argument(...), path: PathOpt = None, global_flag: GlobalOpt = False):
+    """Remove libraries."""
+    printInfo("Removing libraries is not implemented yet")
+
+
+@app.command()
+def update(libraries: list[str] | None = typer.Argument(None), path: PathOpt = None, global_flag: GlobalOpt = False):
+    """Update libraries."""
+    printInfo("Updating libraries is not implemented yet")
+
+
+# ---------- Registry commands ----------
+
+@registry.command("install")
+def registry_install(urls: list[str] = typer.Argument(..., help="URLs of the registries")):
+    """Install registries."""
+    count = sum(installRegistry(url) for url in urls)
     
-    print(f"\n{Fore.GREEN}[COMPLETE] Successfully removed {libsRemoved}/{libsToRemoveCount}{Fore.RESET}")
+    print()
+    printComplete(f"Successfully installed {count}/{len(urls)}")
+    if count != len(urls):
+        raise typer.Exit(1)
 
 
-def updateAll(libs, path: Path):
-    libFilePath = path / "libs.txt"
+@registry.command("remove")
+def registry_remove(names: list[str] = typer.Argument(..., help="Names of the registries to remove")):
+    """Remove registries."""
+    count = sum(removeRegistry(name) for name in names)
 
-    with libFilePath.open("r") as f:
-        libsFromFile = f.readlines()
+    print()
+    printComplete(f"Successfully removed {count}/{len(names)}")
+    if count != len(names):
+        raise typer.Exit(1)
 
-    libsFromFile.pop(0)
+
+@registry.command("list")
+def registry_list():
+    """List installed registries."""
+    if not listRegistries():
+        raise typer.Exit(1)
 
 
-    if libs == []:
-        install(libsFromFile, path)
-    else:
-        libsToInstall = []
-        for lib in libs:
-            if f"{lib}\n" in libsFromFile:
-                libsToInstall.append(lib)
-            else:   
-                print(f"{Fore.RED}[ERROR] Library not installed: {lib}.{Fore.RESET}")
+@registry.command("update")
+def registry_update():
+    """Update all registries."""
+    if not updateRegistries():
+        raise typer.Exit(1)
 
-        install(libsToInstall, path)
-        
 
-    
+# ---------- Registry files ----------
 
-def createLibFile(libsPath: Path):
-    filename = "libs.txt"
-    path = libsPath / filename
+def validateRegistry(data) -> None:
+    if not isinstance(data, dict):
+        raise RegistryError("Registry must be a JSON object")
 
+    for key in ("name", "url", "version"):
+        if not isinstance(data.get(key), str):
+            raise RegistryError(f"Field '{key}' is missing or not a string")
+
+    # the name is used as a file name
+    if not re.fullmatch(NAME_PATTERN, data["name"]):
+        raise RegistryError(f"Unsafe registry name: {data['name']!r}")
+
+    try:
+        Version(data["version"])
+    except InvalidVersion as e:
+        raise RegistryError(f"Invalid version: {data['version']!r}") from e
+
+
+def fetchNewRegistry(url: str) -> dict:
+    try:
+        response = requests.get(url, timeout=10)
+        response.raise_for_status()
+        data = response.json()
+    # must come first: it is a subclass of RequestException
+    except requests.exceptions.JSONDecodeError as e:
+        raise RegistryError(f"Response is not valid JSON: {e}") from e
+    except requests.RequestException as e:
+        raise RegistryError(f"Request failed: {e}") from e
+
+    validateRegistry(data)
+    return data
+
+
+def loadLocalRegistry(path: Path) -> list:
     if not path.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.touch()
-    
-        with path.open("w") as f:
-            lines = ["# Installed Zephyr Libraries\n"]
-            f.writelines(lines)
+        return []  # first run
 
-def setPath():
-    # Detect OS
-    system_os = platform.system()
+    try:
+        with path.open("r", encoding="utf-8") as f:
+            index = json.load(f)
+    except ValueError as e:  # broken JSON or encoding
+        raise RegistryError(f"{path} is corrupted: {e}") from e
 
-    # Windows: check if global/user environment variable already exists
-    if system_os == "Windows":
-        import winreg
+    if not isinstance(index, list):
+        raise RegistryError(f"{path} must contain a list")
 
-        def env_var_exists(name: str):
-            try:
-                # Check user environment variables
-                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key: # type: ignore
-                    winreg.QueryValueEx(key, name) # type: ignore
-                    return True
-            except FileNotFoundError:
-                return False
+    for entry in index:
+        validateRegistry(entry)
 
-    else:
-        # Linux/macOS: check if variable already set in shell config
-        shell_config = Path.home() / ".bashrc"
-        if os.environ.get("SHELL", "").endswith("zsh"):
-            shell_config = Path.home() / ".zshrc"
+    return index
 
-        def env_var_exists(name: str):
-            if not shell_config.exists():
-                return False
-            with shell_config.open("r") as f:
-                for line in f:
-                    if line.strip().startswith(f"export {name}="):
-                        return True
-            return False
 
-    # Only set the variable if it does not exist globally
-    if not env_var_exists("ZEPHYR_LIB_PATH"):
+def writeJson(path: Path, data) -> None:
+    # write to a temp file first, so a crash can't leave a half-written file
+    tmpPath = path.with_name(path.name + ".tmp")
+    try:
+        with tmpPath.open("w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+        os.replace(tmpPath, path)
+    finally:
+        tmpPath.unlink(missing_ok=True)
 
-        # Determine Zephyr library path
-        if system_os == "Windows":
-            username = os.getlogin()
-            zephyr_lib_path = Path(f"C:/Users/{username}/AppData/local/Zephyr/libraries")
+
+def findEntry(index: list, name: str) -> dict | None:
+    return next((e for e in index if e["name"].casefold() == name.casefold()), None)
+
+
+# ---------- Registry actions ----------
+
+def installRegistry(url: str, updateName: str | None = None) -> bool:
+    """Install a registry from url. If updateName is set, update that registry."""
+    try:
+        if updateName is None:
+            printStatus(Fore.MAGENTA, "INSTALLING", f"Installing registry: {url}")
         else:
-            zephyr_lib_path = Path.home() / ".config" / "Zephyr" / "libraries"
+            printStatus(Fore.MAGENTA, "UPDATING", f"Updating registry: {updateName}")
 
-        # Create the directory if missing
-        if not zephyr_lib_path.exists():
-            zephyr_lib_path.mkdir(parents=True, exist_ok=True)
+        zephyrPath = getZephyrPath()
+        indexPath = zephyrPath / "registry.json"
+        folderPath = zephyrPath / "registries"
+        folderPath.mkdir(parents=True, exist_ok=True)
 
-        # Set environment variable globally
-        if system_os == "Windows":
-            subprocess.run(
-                ["setx", "ZEPHYR_LIB_PATH", str(zephyr_lib_path)],
-                shell=True,
-                check=True
-            )
-            print(f"{Fore.GREEN}[COMPLETE] Zephyr Path set successfully {Fore.RESET}")
-        else:
-            line = f'export ZEPHYR_LIB_PATH="{zephyr_lib_path}"\n'
-            with shell_config.open("a") as fa: # type: ignore
-                fa.write(line)
-            print(f"Added ZEPHYR_LIB_PATH to {shell_config}") # type: ignore
+        localRegistry = loadLocalRegistry(indexPath)
+        new = fetchNewRegistry(url)
+        name, version = new["name"], new["version"]
+        old = findEntry(localRegistry, name)
 
-    else:
-        pass
+        if updateName is None:  # normal install
+            if old:
+                raise RegistryError(f"A registry named '{name}' is already installed")
+        else:  # update
+            if old is None or name != updateName:
+                raise RegistryError(f"Expected installed registry '{updateName}', got '{name}'")
+            if Version(version) <= Version(old["version"]):
+                raise RegistryError(f"Version {version} is not newer than {old['version']}")
 
-def getZephyrPath() -> Path:
-    system_os = platform.system()
+        localRegistry = [e for e in localRegistry if e is not old]
+        localRegistry.append({"name": name, "url": new["url"], "version": version})
 
-    # Windows: read from registry (user-level environment variable)
-    if system_os == "Windows":
+        # registry file first, so the index never points to a missing file
+        writeJson(folderPath / f"{name}.json", new)
+        writeJson(indexPath, localRegistry)
+
+        action = "installed" if updateName is None else "updated"
+        printComplete(f"Successfully {action} {name} {version}")
+        return True
+
+    except Exception as e:
+        printFailed(f"{url}: {describeError(e)}")
+        return False
+
+
+def removeRegistry(name: str) -> bool:
+    try:
+        printStatus(Fore.MAGENTA, "REMOVING", f"Removing registry: {name}")
+        zephyrPath = getZephyrPath()
+        indexPath = zephyrPath / "registry.json"
+
+        localRegistry = loadLocalRegistry(indexPath)
+        entry = findEntry(localRegistry, name)
+        if entry is None:
+            raise RegistryError("Registry is not installed")
+
+        # index first, then the file (reverse order of installing)
+        writeJson(indexPath, [e for e in localRegistry if e is not entry])
+        (zephyrPath / "registries" / f"{entry['name']}.json").unlink(missing_ok=True)
+
+        printComplete(f"Successfully removed {entry['name']}")
+        return True
+
+    except Exception as e:
+        printFailed(f"{name}: {describeError(e)}")
+        return False
+
+
+def listRegistries() -> bool:
+    try:
+        localRegistry = loadLocalRegistry(getZephyrPath() / "registry.json")
+
+        if not localRegistry:
+            printInfo("No registries installed")
+            return True
+
+        table = Table(title="Installed Registries")
+        table.add_column("Name", style="cyan", no_wrap=True)
+        table.add_column("Version", style="green", justify="right")
+        table.add_column("URL", style="blue", overflow="fold")
+
+        for entry in sorted(localRegistry, key=lambda e: e["name"].casefold()):
+            table.add_row(escape(entry["name"]), escape(entry["version"]), escape(entry["url"]))
+
+        Console().print(table)
+        return True
+
+    except Exception as e:
+        printFailed(describeError(e))
+        return False
+
+
+def updateRegistries() -> bool:
+    try:
+        localRegistry = loadLocalRegistry(getZephyrPath() / "registry.json")
+    except Exception as e:
+        printFailed(f"Could not load registries: {describeError(e)}")
+        return False
+
+    updated = current = failed = 0
+
+    for entry in localRegistry:
+        name = entry["name"]
+        try:
+            remote = fetchNewRegistry(entry["url"])
+
+            if Version(remote["version"]) <= Version(entry["version"]):
+                printInfo(f"{name} is up to date")
+                current += 1
+            elif installRegistry(entry["url"], updateName=name):
+                updated += 1
+            else:
+                failed += 1
+
+        except Exception as e:  # one broken registry must not stop the others
+            printFailed(f"{name}: {describeError(e)}")
+            failed += 1
+
+    print()
+    printComplete(f"Updated: {updated}, up to date: {current}, failed: {failed}")
+    return failed == 0
+
+
+# ---------- Setup ----------
+
+def getShellConfig() -> Path:
+    fileName = ".zshrc" if os.environ.get("SHELL", "").endswith("zsh") else ".bashrc"
+    return Path.home() / fileName
+
+
+def readEnvVar() -> str | None:
+    """Read ZEPHYR_LIB_PATH from the Windows user environment or the shell config."""
+    if platform.system() == "Windows":
         import winreg
         try:
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key: # type: ignore
-                path_str, _ = winreg.QueryValueEx(key, "ZEPHYR_LIB_PATH") # type: ignore
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key:  # type: ignore
+                value, _ = winreg.QueryValueEx(key, ENV_VAR)  # type: ignore
+                return value
         except FileNotFoundError:
-            pass
-            #raise RuntimeError("Global environment variable ZEPHYR_LIB_PATH not found.")
+            return None
+
+    shellConfig = getShellConfig()
+    if not shellConfig.exists():
+        return None
+
+    with shellConfig.open("r", encoding="utf-8", errors="replace") as f:
+        for line in f:
+            line = line.strip()
+            if line.startswith(f"export {ENV_VAR}="):
+                return line.split("=", 1)[1].strip().strip('"')
+
+    return None
+
+
+def setZephyrPath() -> None:
+    if readEnvVar():
+        return
+
+    printInfo("Zephyr ENV VAR missing. Installing...")
+
+    if platform.system() == "Windows":
+        libPath = Path.home() / "AppData" / "Local" / "Zephyr"
+        libPath.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["setx", ENV_VAR, str(libPath)], check=True, capture_output=True)
     else:
-        # Linux/macOS: read from shell config (~/.bashrc or ~/.zshrc)
-        shell_config = Path.home() / ".bashrc"
-        if os.environ.get("SHELL", "").endswith("zsh"):
-            shell_config = Path.home() / ".zshrc"
+        libPath = Path.home() / ".config" / "Zephyr"
+        libPath.mkdir(parents=True, exist_ok=True)
+        with getShellConfig().open("a", encoding="utf-8") as f:
+            f.write(f'\nexport {ENV_VAR}="{libPath}"\n')
 
-        if not shell_config.exists():
-            raise RuntimeError(f"Shell config {shell_config} does not exist.")
-
-        path_str = None
-        with shell_config.open("r") as f:
-            for line in f:
-                line = line.strip()
-                if line.startswith("export ZEPHYR_LIB_PATH="):
-                    path_str = line.split("=", 1)[1].strip().strip('"')
-                    break
-
-        if path_str is None:
-            pass
-            #raise RuntimeError("Global environment variable ZEPHYR_LIB_PATH not found in shell config.")
-
-    return Path(path_str) # type: ignore
+    printComplete("Zephyr Path set successfully")
 
 
-def start():
-    parser = argparse.ArgumentParser(description="Install or remove or upgrade libraries.")
+def getZephyrPath() -> Path:
+    value = readEnvVar()
+    if not value:
+        raise RegistryError(f"Environment variable {ENV_VAR} not found")
+    return Path(value)
+
+
+def initStructure() -> None:
+    zephyrPath = getZephyrPath()
+    regPath: Path = zephyrPath / "registries"
+    localRegPath = zephyrPath / "registry.json"
+    libPath: Path = zephyrPath / "libraries"
+    localLibPath: Path = zephyrPath / "libraries.json"
     
-    parser.add_argument('action', choices=['install', 'remove', 'update'], help="Specify whether to install or remove libraries.") 
-    parser.add_argument('--path', type=str, default=None, help="Specify a custom path. Default is None.")
-    parser.add_argument('--global', dest='global_flag', action='store_true', help="Include this flag if you want the operation to be global.")
-    parser.add_argument('libraries', nargs='*', help="List of libraries to install or remove.")
 
-    args = parser.parse_args()
-
-
+    regPath.mkdir(parents=True, exist_ok=True)
+    libPath.mkdir(parents=True, exist_ok=True)
 
     
-    if args.path:
-        path = Path(args.path)
-        if not path.is_absolute():
-            path = Path.cwd() / path
 
-            path = path.resolve()
+    if not localRegPath.exists():
+        printInfo("Uninitialized Registry Structure")
+        writeJson(localRegPath, [])
+        printComplete("Successfully set up Registry Structure")
+        
+    if not localLibPath.exists():
+        printInfo("Uninitialized Library Structure")
+        writeJson(localLibPath, [])
+        printComplete("Successfully set up Library Structure")
 
-            if not path.exists():
-                print(Fore.RED, "[ERROR] Path doesnt exist", Fore.RESET)
-                return
-                
-    else:
-        path = Path.cwd() / "lib"
-
-            
+   
     
-    if args.global_flag:
-        setPath()
-        path = getZephyrPath()
-
-    createLibFile(path)
 
 
-    match args.action:
-        case "install":   
-            setPath()
-            install(args.libraries, path)
-        case "remove":
-            setPath()
-            remove(args.libraries, path)
-        case "update":
-            setPath()
-            updateAll(args.libraries, path)
-        case _:
-            pass
+def main() -> None:
+    just_fix_windows_console()
 
-
-
+    try:
+        setZephyrPath()
+        initStructure()
+        app()
+    except Exception as e:
+        printFailed(describeError(e))
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
-    start()
+    main()
