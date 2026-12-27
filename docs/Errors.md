@@ -20,7 +20,7 @@
 | 113 | ParamUndefinedVariable | Given variable isnt defined! |
 | 114 | ParamError | Error in arguments! |
 | 115 | JumpOutOfBounds | Error at jump function! Index out of range! |
-| 116 | MissingFile | file cannot be found! |
+| 116 | MissingFile | Library not installed! |
 | 117 | UnsupportedFile | Target file isnt a correct type! |
 | 118 | SyntaxError | Error at first line of .zph file |
 | 119 | ListOutOfBounds | Error at Listindex. Index out of bounds |
