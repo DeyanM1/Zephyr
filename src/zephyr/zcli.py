@@ -1,16 +1,24 @@
-import argparse
-from pathlib import Path
-import readline
+# Zephyr CLI
+
+
 import sys
+from pathlib import Path
+from typing import Annotated
 
-from zephyr.main import execute, lexer, compiler
-from zephyr.functions import ZFile, ZError, ZCommand, ZIndex, ZBase, typeRegistry, ActiveVars
+import typer
 
+from zephyr.functions import (
+    ActiveVars,
+    ZBase,
+    ZCommand,
+    ZError,
+    ZFile,
+    ZIndex,
+    typeRegistry,
+)
+from zephyr.main import compiler, execute, lexer
 
-readline.parse_and_bind("tab: complete")
-readline.parse_and_bind("set editing-mode emacs")
-
-history: list[str] = []
+app = typer.Typer(help="Compile and execute Zephyr files", context_settings={"help_option_names": ["-h", "--help"]})
 
 def zcli():
     zfile = ZFile(Path(".temp.zph"))
@@ -35,7 +43,6 @@ def zcli():
                 print("Exiting...")
                 sys.exit()
             
-            history.append(rawCMD)
             
             with zfile.zphPath.open(mode="a", encoding="utf-8") as f:
                 rawCMD += "\n"
@@ -57,23 +64,14 @@ def zcli():
             print("\nExiting...")
             sys.exit()
 
-
-
-
-def start():
-    parser = argparse.ArgumentParser(description="Run .zph files")
-    parser.add_argument("filepath", default="", nargs="?", type=str, help="Path to the file")
-    args = parser.parse_args()
-
-    file_path = Path(args.filepath)
-
-    if args.filepath:
+@app.command()
+def main(filename: Annotated[Path|None, typer.Argument(exists=True, dir_okay=False)] = None):   
+    if filename:
         # Validate file
-        if not file_path.exists() or not file_path.is_file() or file_path.suffix != ".zph":
-            print(f"Error: {file_path} does not exist or is not a zph file")
-            return
+        if filename.suffix != ".zph":
+            raise FileNotFoundError(f"{filename} is not a zph file")
         
-        zfile = ZFile(file_path)
+        zfile = ZFile(filename)
 
 
         ### RUN ###
@@ -86,4 +84,4 @@ def start():
 
 
 if __name__ == "__main__":
-    start()
+    app()
