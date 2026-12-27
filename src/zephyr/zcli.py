@@ -82,6 +82,8 @@ def main(filename: Annotated[Path|None, typer.Argument(exists=True, dir_okay=Fal
     else:
         zcli()
 
+def start():
+    app()
 
 if __name__ == "__main__":
-    app()
+    start()
