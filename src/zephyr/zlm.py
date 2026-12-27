@@ -20,13 +20,14 @@ from rich.table import Table
 ENV_VAR = "ZEPHYR_LIB_PATH"
 NAME_PATTERN = r"[A-Za-z0-9][A-Za-z0-9._-]*"
 
-app = typer.Typer(help="Install, remove or update libraries.", no_args_is_help=True, context_settings={"help_option_names": ["-h", "--help"]})
+app = typer.Typer(help="Install or remove libraries.", no_args_is_help=True, context_settings={"help_option_names": ["-h", "--help"]})
 registry = typer.Typer(help="Manage library registries.", no_args_is_help=True)
 app.add_typer(registry, name="registry")
 
 # Only used by the package commands
 PathOpt = Annotated[str | None, typer.Option("--path", help="Specify a custom path.")]
 GlobalOpt = Annotated[bool, typer.Option("--global", help="Perform the operation globally.")]
+UpgradeOpt = Annotated[bool, typer.Option("--upgrade", help="Reinstall an installed package; libraries upgrade only when a newer version is available.")]
 
 
 class RegistryError(Exception):
@@ -62,37 +63,59 @@ def describeError(e: Exception) -> str:
 # ---------- Package commands ----------
 
 @app.command()
-def install(libraries: Annotated[list[str], typer.Argument(...)], path: PathOpt = None, global_flag: GlobalOpt = False):
+def install(libraries: Annotated[list[str], typer.Argument()] = [], path: PathOpt = None, global_flag: GlobalOpt = False, upgrade: UpgradeOpt = False):
     """Install libraries."""
-    for library in libraries:
-        installLibrary(library, global_flag, path=path)
+    if not libraries and not upgrade:
+        raise typer.BadParameter("provide library names or use --upgrade")
+    if upgrade and not libraries:
+        zephyrPath = getZephyrPath()
+        indexPath = zephyrPath / "libraries.json" if global_flag else (Path(path) if path else Path.cwd()) / ".zephyr" / "libraries.json"
+        try:
+            libraries = [entry["name"] for entry in loadLocalLibraries(indexPath)]
+        except Exception as e:
+            printFailed(f"Could not load libraries: {describeError(e)}")
+            raise typer.Exit(1) from e
+    results = [installLibrary(library, global_flag, upgrade=upgrade, path=path) for library in libraries]
+    count = sum(result is True for result in results)
+    if upgrade:
+        count = sum(result == "upgraded" for result in results)
+    print()
+    label = "Libraries upgraded" if upgrade else "Libraries installed"
+    printComplete(f"{label}: {count}/{len(libraries)}")
+    if any(not result for result in results):
+        raise typer.Exit(1)
 
 
 @app.command()
 def remove(libraries: Annotated[list[str], typer.Argument(...)], path: PathOpt = None, global_flag: GlobalOpt = False):
     """Remove libraries."""
-    for library in libraries:
-        removeLibrary(library, global_flag, path)
-
-
-@app.command()
-def update(path: PathOpt = None, global_flag: GlobalOpt = False):
-    """Update libraries."""
-    updateLibraries(global_flag, path)
+    count = sum(removeLibrary(library, global_flag, path) for library in libraries)
+    print()
+    printComplete(f"Libraries removed: {count}/{len(libraries)}")
+    if count != len(libraries):
+        raise typer.Exit(1)
 
 
 @app.command("list")
-def listLibs(global_flag: GlobalOpt = False):
+def listLibs(path: PathOpt = None, global_flag: GlobalOpt = False):
     """List libraries"""
-    listLibraries(global_flag)
+    listLibraries(global_flag, path)
 
 
 # ---------- Registry commands ----------
 
 @registry.command("install")
-def registry_install(urls: Annotated[list[str], typer.Argument(..., help="URLs of the registries")]):
+def registry_install(urls: Annotated[list[str], typer.Argument(help="URLs of the registries")] = [], upgrade: UpgradeOpt = False):
     """Install registries."""
-    count = sum(installRegistry(url) for url in urls)
+    if not urls and not upgrade:
+        raise typer.BadParameter("provide registry URLs or use --upgrade")
+    if upgrade and not urls:
+        try:
+            urls = [entry["url"] for entry in loadLocalRegistry(getZephyrPath() / "registry.json")]
+        except Exception as e:
+            printFailed(f"Could not load registries: {describeError(e)}")
+            raise typer.Exit(1) from e
+    count = sum(installRegistry(url, upgrade=upgrade) for url in urls)
 
     print()
     printComplete(f"Successfully installed {count}/{len(urls)}")
@@ -115,13 +138,6 @@ def registry_remove(names: Annotated[list[str], typer.Argument(..., help="Names 
 def registry_list():
     """List installed registries."""
     if not listRegistries():
-        raise typer.Exit(1)
-
-
-@registry.command("update")
-def registry_update():
-    """Update all registries."""
-    if not updateRegistries():
         raise typer.Exit(1)
 
 
@@ -213,14 +229,11 @@ def fetchNewLibrary(name: str) -> dict:
 def installLibrary(
     name: str,
     global_flag: bool,
-    updateName: str | None = None,
+    upgrade: bool = False,
     path: Path | str | None = None ) -> bool:
-    """Install a library from an installed registry. If updateName is set, update that library."""
+    """Install a library, optionally upgrading an installed copy when newer."""
     try:
-        if updateName is None:
-            printStatus(Fore.MAGENTA, "INSTALLING", f"Installing library: {name}")
-        else:
-            printStatus(Fore.MAGENTA, "UPDATING", f"Updating library: {updateName}")
+        printStatus(Fore.MAGENTA, "INSTALLING", f"Installing library: {name}")
 
         zephyrPath = getZephyrPath()
         if global_flag:
@@ -236,14 +249,12 @@ def installLibrary(
         libName, version = new["name"], new["version"]
         old = next((e for e in localLibraries if e["name"] == libName), None)
 
-        if updateName is None:  # normal install
-            if old:
-                raise RegistryError(f"A library named '{libName}' is already installed")
-        else:  # update
-            if old is None or libName != updateName:
-                raise RegistryError(f"Expected installed library '{updateName}', got '{libName}'")
+        if old and not upgrade:
+            raise RegistryError(f"A library named '{libName}' is already installed")
+        if old and upgrade:
             if Version(version) <= Version(old["version"]):
-                raise RegistryError(f"Version {version} is not newer than {old['version']}")
+                printInfo(f"{libName} is already up to date")
+                return "current"
 
         try:
             response = requests.get(new["url"], timeout=10)
@@ -262,9 +273,9 @@ def installLibrary(
         (folderPath / f"{libName}.py").write_text(response.text, encoding="utf-8")
         writeJson(indexPath, localLibraries)
 
-        action = "installed" if updateName is None else "updated"
+        action = "upgraded" if old else "installed"
         printComplete(f"Successfully {action} {libName} {version}")
-        return True
+        return "upgraded" if old else True
 
     except Exception as e:  # noqa: BLE001
         printFailed(f"{name}: {describeError(e)}")
@@ -313,6 +324,7 @@ def listLibraries(global_flag: bool, path: Path | str | None = None) -> bool:
 
         if not localLibraries:
             printInfo("No libraries installed")
+            printComplete("Libraries listed: 0/0")
             return True
 
         table = Table(title="Installed Libraries")
@@ -324,49 +336,12 @@ def listLibraries(global_flag: bool, path: Path | str | None = None) -> bool:
             table.add_row(escape(entry["name"]), escape(entry["version"]), escape(entry["registry"]))
 
         Console().print(table)
+        printComplete(f"Libraries listed: {len(localLibraries)}/{len(localLibraries)}")
         return True
 
     except Exception as e:  # noqa: BLE001
         printFailed(describeError(e))
         return False
-
-
-def updateLibraries(global_flag: bool, path: Path | str | None = None) -> bool:
-    try:
-        zephyrPath = getZephyrPath()
-        if global_flag:
-            indexPath = zephyrPath / "libraries.json"
-        else:
-            basePath = (Path(path) if path else Path.cwd()) / ".zephyr"
-            indexPath = basePath / "libraries.json"
-
-        localLibraries = loadLocalLibraries(indexPath)
-    except Exception as e:  # noqa: BLE001
-        printFailed(f"Could not load libraries: {describeError(e)}")
-        return False
-
-    updated = current = failed = 0
-
-    for entry in localLibraries:
-        name = entry["name"]
-        try:
-            remote = fetchNewLibrary(name)
-
-            if Version(remote["version"]) <= Version(entry["version"]):
-                printInfo(f"{name} is up to date")
-                current += 1
-            elif installLibrary(name, global_flag, updateName=name, path=path):
-                updated += 1
-            else:
-                failed += 1
-
-        except Exception as e:   # noqa: BLE001
-            printFailed(f"{name}: {describeError(e)}")
-            failed += 1
-
-    print()
-    printComplete(f"Updated: {updated}, up to date: {current}, failed: {failed}")
-    return failed == 0
 
 
 # ---------- Registry files ----------
@@ -435,13 +410,10 @@ def findEntry(index: list, name: str) -> dict | None:
 
 # ---------- Registry actions ----------
 
-def installRegistry(url: str, updateName: str | None = None) -> bool:
-    """Install a registry from url. If updateName is set, update that registry."""
+def installRegistry(url: str, upgrade: bool = False) -> bool:
+    """Install a registry, replacing an installed registry when upgrade is enabled."""
     try:
-        if updateName is None:
-            printStatus(Fore.MAGENTA, "INSTALLING", f"Installing registry: {url}")
-        else:
-            printStatus(Fore.MAGENTA, "UPDATING", f"Updating registry: {updateName}")
+        printStatus(Fore.MAGENTA, "INSTALLING", f"Installing registry: {url}")
 
         zephyrPath = getZephyrPath()
         indexPath = zephyrPath / "registry.json"
@@ -452,13 +424,14 @@ def installRegistry(url: str, updateName: str | None = None) -> bool:
         new = fetchNewRegistry(url)
         name = new["name"]
         old = findEntry(localRegistry, name)
-
-        if updateName is None:  # normal install
-            if old:
-                raise RegistryError(f"A registry named '{name}' is already installed")
-        else:  # update
-            if old is None or name != updateName:
-                raise RegistryError(f"Expected installed registry '{updateName}', got '{name}'")
+        # A registry may have changed its name. Match the old installation by
+        # the URL the user supplied so --upgrade can replace it cleanly.
+        if old is None and upgrade:
+            old = next((entry for entry in localRegistry if entry["url"] == url), None)
+        if old and not upgrade:
+            raise RegistryError(f"A registry named '{name}' is already installed")
+        if old is None and upgrade:
+            raise RegistryError(f"No installed registry matches '{url}'")
 
         localRegistry = [e for e in localRegistry if e is not old]
         localRegistry.append({"name": name, "url": new["url"]})
@@ -466,8 +439,10 @@ def installRegistry(url: str, updateName: str | None = None) -> bool:
         # registry file first, so the index never points to a missing file
         writeJson(folderPath / f"{name}.json", new)
         writeJson(indexPath, localRegistry)
+        if old and old["name"] != name:
+            (folderPath / f"{old['name']}.json").unlink(missing_ok=True)
 
-        action = "installed" if updateName is None else "updated"
+        action = "upgraded" if old else "installed"
         printComplete(f"Successfully {action} {name}")
         return True
 
@@ -505,6 +480,7 @@ def listRegistries() -> bool:
 
         if not localRegistry:
             printInfo("No registries installed")
+            printComplete("Registries listed: 0/0")
             return True
 
         table = Table(title="Installed Registries")
@@ -515,44 +491,12 @@ def listRegistries() -> bool:
             table.add_row(escape(entry["name"]), escape(entry["url"]))
 
         Console().print(table)
+        printComplete(f"Registries listed: {len(localRegistry)}/{len(localRegistry)}")
         return True
 
     except Exception as e:  # noqa: BLE001
         printFailed(describeError(e))
         return False
-
-
-def updateRegistries() -> bool:
-    try:
-        zephyrPath = getZephyrPath()
-        localRegistry = loadLocalRegistry(zephyrPath / "registry.json")
-    except Exception as e:  # noqa: BLE001
-        printFailed(f"Could not load registries: {describeError(e)}")
-        return False
-
-    updated = current = failed = 0
-
-    for entry in localRegistry:
-        name = entry["name"]
-        try:
-            remote = fetchNewRegistry(entry["url"])
-            registryFile = zephyrPath / "registries" / f"{name}.json"
-
-            if registryFile.exists() and json.loads(registryFile.read_text(encoding="utf-8")) == remote:
-                printInfo(f"{name} is up to date")
-                current += 1
-            elif installRegistry(entry["url"], updateName=name):
-                updated += 1
-            else:
-                failed += 1
-
-        except Exception as e:  # noqa: BLE001
-            printFailed(f"{name}: {describeError(e)}")
-            failed += 1
-
-    print()
-    printComplete(f"Updated: {updated}, up to date: {current}, failed: {failed}")
-    return failed == 0
 
 
 # ---------- Setup ----------

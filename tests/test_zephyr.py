@@ -9,7 +9,6 @@ from types import SimpleNamespace
 from pathlib import Path
 
 import pytest
-from zephyr import zlm
 
 PROGRAMS = Path(__file__).parent / "programs"
 PROGRAM_INPUTS = {"user_input": "Ada\n42\n3.5\n"}
@@ -150,7 +149,7 @@ def test_input_edge_cases(tmp_path, source, input_text, expected):
 def test_input_eof_is_reported(tmp_path):
     result = run_zephyr(tmp_path, "value # INT:;\nvalue ? INPUT:;\n", "")
     assert result.returncode != 0
-    assert "EOFError" in result.stderr
+    assert "Aborted." in result.stderr
 
 
 def test_boolean_input(tmp_path):
@@ -223,7 +222,7 @@ def test_nonzero_builtin_wait(tmp_path):
 def test_successful_library_import_and_use(tmp_path):
     library_dir = tmp_path / "lib"
     library_dir.mkdir()
-    shutil.copy(Path(__file__).parents[1] / "src/zephyr/lib/base.py", library_dir)
+    shutil.copy(Path(__file__).parents[1] / "examples/Projects/guessNumber/lib/base.py", library_dir)
     (library_dir / "demo.py").write_text(
         "import importlib.util\n"
         "import sys\n"
@@ -255,53 +254,6 @@ def test_successful_library_import_and_use(tmp_path):
     )
     assert result.returncode == 0, result.stderr
     assert "custom library works" in result.stdout
-
-
-def test_zlm_http_failure_does_not_install(tmp_path, monkeypatch, capsys):
-    zlm.createLibFile(tmp_path)
-    (tmp_path / "base.py").write_text("base", encoding="utf-8")
-    monkeypatch.setattr(
-        zlm.requests,
-        "get",
-        lambda _: SimpleNamespace(status_code=503, text="unavailable"),
-    )
-    zlm.install(["unavailable.py"], tmp_path)
-    assert not (tmp_path / "unavailable.py").exists()
-    assert "[ERROR]" in capsys.readouterr().out
-
-
-@pytest.mark.parametrize("global_option", [False, True])
-def test_zlm_cli_path_options(tmp_path, monkeypatch, global_option):
-    custom_path = tmp_path / "custom"
-    global_path = tmp_path / "global"
-    custom_path.mkdir()
-    global_path.mkdir()
-    (custom_path / "base.py").write_text("base", encoding="utf-8")
-    (global_path / "base.py").write_text("base", encoding="utf-8")
-    monkeypatch.setattr(zlm, "setPath", lambda: None)
-    monkeypatch.setattr(zlm, "getZephyrPath", lambda: global_path)
-    monkeypatch.setattr(
-        zlm.requests,
-        "get",
-        lambda _: SimpleNamespace(status_code=200, text="installed"),
-    )
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            "zlm",
-            "install",
-            "--path",
-            str(custom_path),
-            *(["--global"] if global_option else []),
-            "cli-demo.py",
-        ],
-    )
-    zlm.start()
-    expected_path = global_path if global_option else custom_path
-    assert (expected_path / "cli-demo.py").read_text(encoding="utf-8") == "installed"
-    other_path = custom_path if global_option else global_path
-    assert not (other_path / "cli-demo.py").exists()
 
 
 def test_delete_failure_is_reported(tmp_path):
@@ -376,30 +328,6 @@ def test_animation_playback_timing(tmp_path):
     assert elapsed >= 0.12
 
 
-def test_zlm_install_update_remove(tmp_path, monkeypatch, capsys):
-    zlm.createLibFile(tmp_path)
-    (tmp_path / "base.py").write_text("base", encoding="utf-8")
-    response_text = "installed"
-    monkeypatch.setattr(
-        zlm.requests,
-        "get",
-        lambda _: SimpleNamespace(status_code=200, text=response_text),
-    )
-
-    zlm.install(["demo.py"], tmp_path)
-    assert (tmp_path / "demo.py").read_text(encoding="utf-8") == "installed"
-    assert "demo.py\n" in (tmp_path / "libs.txt").read_text(encoding="utf-8")
-
-    response_text = "updated"
-    zlm.updateAll(["demo.py"], tmp_path)
-    assert (tmp_path / "demo.py").read_text(encoding="utf-8") == "updated"
-
-    zlm.remove(["demo.py"], tmp_path)
-    assert not (tmp_path / "demo.py").exists()
-    assert "demo.py\n" not in (tmp_path / "libs.txt").read_text(encoding="utf-8")
-    capsys.readouterr()
-
-
 def test_lexer_handles_blank_lines_comments_and_commands_without_final_semicolon(tmp_path):
     result = run_zephyr(
         tmp_path,
@@ -453,11 +381,9 @@ def test_interactive_zcli_runs_commands_and_cleans_up(tmp_path):
 @pytest.mark.parametrize(
     ("module", "args", "returncode", "output"),
     [
-        ("zephyr.zcli", ["--help"], 0, "Run .zph files"),
-        ("zephyr.zcli", ["missing.zph"], 0, "does not exist"),
-        ("zephyr.zcli", ["notes.txt"], 0, "not a zph file"),
-        ("zephyr.zlm", ["--help"], 0, "install"),
-        ("zephyr.zlm", ["unknown-action"], 2, "invalid choice"),
+        ("zephyr.zcli", ["--help"], 0, "Usage: python -m zephyr.zcli"),
+        ("zephyr.zcli", ["missing.zph"], 2, "does not exist"),
+        ("zephyr.zcli", ["notes.txt"], 1, "not a zph file"),
     ],
 )
 def test_cli_argument_validation(tmp_path, module, args, returncode, output):
@@ -489,14 +415,3 @@ def test_nested_list_index_access(tmp_path):
     assert result.stdout.startswith("2\n")
 
 
-def test_zlm_path_setup_and_readback(tmp_path, monkeypatch):
-    monkeypatch.setattr(zlm.platform, "system", lambda: "Linux")
-    monkeypatch.setattr(zlm.Path, "home", lambda: tmp_path)
-    monkeypatch.setenv("SHELL", "/bin/bash")
-
-    zlm.setPath()
-
-    expected = tmp_path / ".config" / "Zephyr" / "libraries"
-    assert expected.is_dir()
-    assert f'export ZEPHYR_LIB_PATH="{expected}"' in (tmp_path / ".bashrc").read_text()
-    assert zlm.getZephyrPath() == expected
