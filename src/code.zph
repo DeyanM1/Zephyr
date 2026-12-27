@@ -1,7 +1,3 @@
-a # PT:My name $a is $a!;
+__ ? LIB:python;
 
-b # PT:Deyan;
-
-a ? insertAt:'b'|$a;
-
-a ? push:;
+python # PYTHON:;
