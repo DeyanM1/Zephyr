@@ -252,10 +252,9 @@ def installLibrary(
 
         if old and not upgrade:
             raise RegistryError(f"A library named '{libName}' is already installed")
-        if old and upgrade:
-            if Version(version) <= Version(old["version"]):
-                printInfo(f"{libName} is already up to date")
-                return "current"
+        if old and upgrade and Version(version) <= Version(old["version"]):
+            printInfo(f"{libName} is already up to date")
+            return "current"
 
         try:
             response = requests.get(new["url"], timeout=10)
