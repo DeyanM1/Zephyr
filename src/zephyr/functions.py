@@ -48,7 +48,7 @@ class ZError(Exception):
             113: lambda: ("Given variable isnt defined!", "ParamUndefinedVariable", len(f"{cmd.name} {cmd.base} {cmd.func}  "), SyntaxError),
             114: lambda: ("Error in arguments!", "ParamError", len(f"{cmd.name} {cmd.base} {cmd.func}  "), SyntaxError),
             115: lambda: ("Error at jump function! Index out of range!", "JumpOutOfBounds", len("f"), SyntaxError),
-            116: lambda: ("file cannot be found!", "MissingFile", len(f"{cmd.name} {cmd.base} {cmd.func}  "), SyntaxError),
+            116: lambda: ("Library not installed!", "MissingFile", len(f"{cmd.name} {cmd.base} {cmd.func}  "), SyntaxError),
             117: lambda: ("Target file isnt a correct type!", "UnsupportedFile", len(f"{cmd.name} {cmd.base} {cmd.func}  "), SyntaxError),
             118: lambda: ("Error at first line of .zph file", "SyntaxError", 0, SyntaxError),
             119: lambda: ("Error at Listindex. Index out of bounds", "ListOutOfBounds", len(f"{cmd.name} {cmd.base} {cmd.func}  "), SyntaxError),
@@ -408,40 +408,29 @@ class ZValue:
 
 
 def getZephyrPath() -> Path|None:
-    system_os = platform.system()
-
-    # Windows: read from registry (user-level environment variable)
-    if system_os == "Windows":
+    if platform.system() == "Windows":
         import winreg
         try:
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key: # type: ignore
-                path_str, _ = winreg.QueryValueEx(key, "ZEPHYR_LIB_PATH") # type: ignore
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key:  # type: ignore
+                value, _ = winreg.QueryValueEx(key, "ZEPHYR_LIB_PATH")  # type: ignore
+                return value
         except FileNotFoundError:
             return None
-            #raise RuntimeError("Global environment variable ZEPHYR_LIB_PATH not found.")
-    else:
-        # Linux/macOS: read from shell config (~/.bashrc or ~/.zshrc)
-        shell_config = Path.home() / ".bashrc"
-        if os.environ.get("SHELL", "").endswith("zsh"):
-            shell_config = Path.home() / ".zshrc"
 
-        if not shell_config.exists():
-            return None
-            #raise RuntimeError(f"Shell config {shell_config} does not exist.")
+    fileName = ".zshrc" if os.environ.get("SHELL", "").endswith("zsh") else ".bashrc"
 
-        path_str = None
-        with shell_config.open("r") as f:
-            for line in f:
-                line = line.strip()
-                if line.startswith("export ZEPHYR_LIB_PATH="):
-                    path_str = line.split("=", 1)[1].strip().strip('"')
-                    break
+    shellConfig = Path.home() / fileName
+    if not shellConfig.exists():
+        return None
 
-        if path_str is None:
-            return None 
-            #raise RuntimeError("Global environment variable ZEPHYR_LIB_PATH not found in shell config.")
+    with shellConfig.open("r", encoding="utf-8", errors="replace") as f:
+        for line in f:
+            line = line.strip()
+            if line.startswith("export ZEPHYR_LIB_PATH="):
+                return Path(line.split("=", 1)[1].strip().strip('"'))
 
-    return Path(path_str) # type: ignore
+    return None
+
 
 def getRequiredArgs(function: Callable[..., Any]):
     sig = inspect.signature(function)
@@ -1792,22 +1781,23 @@ class BUILD_IN(Variable):
             path = resolved
             module_name = resolved.stem
         
-        # just name -> absolute then local ./lib 
+        # just name -> global then local ./.zephyr/libraries
         else:
             name = userPath
         
             # global
             globalDir = getZephyrPath()
             if globalDir is not None:
+                globalDir = globalDir / "libraries"
                 candidate = (globalDir / name).with_suffix(".py").resolve()
                 if candidate.exists():
                     path = candidate
                     module_name = candidate.stem
-        
-            # local ./lib
+            
+            # local ./.zephyr/libraries
             if path is None:
                 currentFileDir = self.zfile.zphPath.parent
-                candidate = (currentFileDir / "lib" / name).with_suffix(".py").resolve()
+                candidate = (currentFileDir / ".zephyr" / "libraries" / name).with_suffix(".py").resolve()
                 if candidate.exists():
                     path = candidate
                     module_name = candidate.stem
