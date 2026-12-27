@@ -609,5 +609,9 @@ def main() -> None:
         raise SystemExit(1)
 
 
+def start() -> None:
+    main()
+
+
 if __name__ == "__main__":
     main()

@@ -1,164 +1,126 @@
 # Zephyr Library Manager (ZLM)
- 
-`zlm` installs, updates and removes Zephyr libraries. It is installed automatically with Zephyr:
- 
+
+The Zephyr Library Manager (`zlm`) installs, upgrades, lists, and removes Zephyr libraries and registries. Install Zephyr with pip, then run the `zlm` command:
+
 ```bash
 pip install zephyr-lang
+zlm --help
 ```
- 
-See [Running Scripts](../overview.md) for the requirements.
- 
-## Understanding Libraries
- 
-- Libraries add new variable types to Zephyr.
-- You must import a library into your program before you can use it.
-- Libraries are Python files that run on your computer, so only import ones you trust.
- 
-## Usage
- 
-```
-zlm [-h] [--path PATH] [--global] {install,remove,update} [libraries ...]
-```
- 
-| Argument        | Meaning                                                        |
-| --------------- | -------------------------------------------------------------- |
-| `install`       | Downloads and installs libraries.                              |
-| `remove`        | Removes installed libraries.                                   |
-| `update`        | Downloads installed libraries again.                           |
-| `libraries`     | One or more file names, including `.py`, such as `GPIO.py`.    |
-| `--path PATH`   | Uses an existing folder instead of `./lib`.                    |
-| `--global`      | Uses the global library folder. This overrides `--path`.       |
-| `-h`, `--help`  | Shows the help message and exits.                              |
- 
-`install` and `update` need an internet connection.
- 
-## Installing Libraries
- 
-### Local Installation
- 
-Open a terminal in the folder of your `.zph` file and run:
- 
-```bash
-zlm install GPIO.py
-```
- 
-This installs the library into `./lib/` and records it in `./lib/libs.txt`. The folder is created if needed.
- 
-`zlm` also installs `base.py` if it is missing. Libraries depend on it, so keep it in the same folder.
- 
-You can install several libraries at once:
- 
-```bash
-zlm install GPIO.py python.py system.py
-```
- 
-### Custom Folder
- 
-```bash
-zlm install --path src/lib/ GPIO.py
-```
- 
-The folder given with `--path` must already exist if it is a relative path.
- 
-### Global Installation
- 
-Global libraries are available to all your Zephyr projects:
- 
-```bash
-zlm install --global GPIO.py
-```
- 
-| System          | Global library folder                |
-| --------------- | ------------------------------------ |
-| Windows         | `%USERPROFILE%\AppData\Local\Zephyr\libraries` |
-| Linux and macOS | `~/.config/Zephyr/libraries/`        |
- 
-!!! note "Environment variable"
-    The first time you install, remove or update a library, `zlm` sets `ZEPHYR_LIB_PATH` to the global folder, even for a local installation. On Linux and macOS it adds a line to `~/.bashrc`, or to `~/.zshrc` if you use zsh.
- 
-## Updating Libraries
- 
-```bash
-zlm update            # all libraries listed in libs.txt
-zlm update GPIO.py    # only this library
-```
- 
-`update` only works for libraries listed in `libs.txt`. Add `--global` or `--path` to update libraries in those locations.
- 
-## Removing Libraries
- 
-```bash
-zlm remove GPIO.py
-zlm remove --global GPIO.py
-```
- 
-This deletes the file and removes it from `libs.txt`. Use the same `--global` or `--path` option as when you installed it.
- 
-## Using Libraries
- 
-Import a library with the built-in `LIB` command:
- 
+
+On setup, ZLM adds the official registry and globally installs its `base` library if either is missing. The official registry is [ZephyrLibraries](https://raw.githubusercontent.com/DeyanM1/ZephyrLibraries/refs/heads/main/zephyrLibraryRegistry.json).
+
+## Libraries
+
+A library adds variable types and commands to Zephyr. Libraries are Python files that run on your computer, so only install libraries you trust. To use one in a program, import it with `LIB`:
+
 ```zephyr
-__ ? LIB:GPIO.py;
+__ ? LIB:GPIO;
 ```
- 
-Zephyr finds the file in one of three ways.
- 
-### Bare Name
- 
-A file name without any folders. Zephyr searches:
- 
-1. the global library folder
-2. the `lib/` folder next to the current `.zph` file
- 
-The first match wins. This is the recommended way to use official libraries.
- 
-```zephyr
-__ ? LIB:GPIO.py;
+
+ZLM records installed libraries in `libraries.json`. Project libraries are stored in `.zephyr/libraries/` beside your project. Global libraries are stored in `$ZEPHYR_LIB_PATH/libraries/`; the global index is `$ZEPHYR_LIB_PATH/libraries.json`.
+
+The `base` library is installed globally by default during setup. It provides shared functionality used by other libraries.
+
+### Install
+
+Install one or more libraries from an installed registry:
+
+```bash
+zlm install GPIO
+zlm install GPIO python system
 ```
- 
-### Relative Path
- 
-A path with a folder in it. It is resolved from the folder of the current `.zph` file, not from the folder your terminal is in.
- 
-```zephyr
-__ ? LIB:./myLibs/GPIO.py;
-__ ? LIB:../shared/GPIO.py;
+
+By default, libraries are installed for the current project. Use `--path` to select the project directory, or `--global` to install for all projects:
+
+```bash
+zlm install --path /path/to/project GPIO
+zlm install --global GPIO
 ```
- 
-### Absolute Path
- 
-A full path, used exactly as written:
- 
-```zephyr
-__ ? LIB:/home/user/libs/GPIO.py;
+
+A library that is already installed is an error unless `--upgrade` is supplied.
+
+### Upgrade
+
+`--upgrade` checks registry versions and installs a library only when the registry has a newer version:
+
+```bash
+zlm install --upgrade GPIO
+zlm install --global --upgrade
+zlm install --path /path/to/project --upgrade
 ```
- 
-If the file cannot be found, Zephyr raises error 116 (see [Errors](../Errors.md)).
- 
-## Project Layout
- 
+
+When no library names are provided with `--upgrade`, ZLM checks every library in the selected install location. Up-to-date libraries are successful no-ops and do not count as upgraded in the completion total. For example, `Libraries upgraded: 0/1` means one library was checked and none needed an upgrade.
+
+### List and remove
+
+List installed libraries in the current project or a selected project, or list global libraries:
+
+```bash
+zlm list
+zlm list --path /path/to/project
+zlm list --global
 ```
-my_project/
-├── main.zph
-└── lib/
-    ├── libs.txt
-    ├── base.py
-    ├── GPIO.py
-    └── system.py
+
+Remove libraries by name:
+
+```bash
+zlm remove GPIO
+zlm remove --path /path/to/project GPIO
+zlm remove --global GPIO
 ```
- 
-## Creating Custom Libraries
- 
-You can write your own libraries in Python. See [Developing Libraries](99-DevelopeLibraries.md).
- 
-## Summary
- 
-| Task               | Command                             |
-| ------------------ | ----------------------------------- |
-| Install locally    | `zlm install LIB.py`                |
-| Install to folder  | `zlm install --path src/lib/ LIB.py` |
-| Install globally   | `zlm install --global LIB.py`       |
-| Update all         | `zlm update`                        |
-| Remove             | `zlm remove LIB.py`                 |
-| Use in a program   | `__ ? LIB:LIB.py;`                  |
+
+## Registries
+
+A registry is a JSON catalog of libraries. Install a registry by URL, then install its libraries by name:
+
+```bash
+zlm registry install https://example.com/registry.json
+zlm install GPIO
+```
+
+The official registry from ZephyrLibraries is configured during setup. Registry data and its index are stored in `$ZEPHYR_LIB_PATH/registries/` and `$ZEPHYR_LIB_PATH/registry.json`.
+
+List or remove registries by their installed name:
+
+```bash
+zlm registry list
+zlm registry remove official
+```
+
+Install a registry that is already installed with `--upgrade`. Upgrading replaces its registry data and can update its installed name:
+
+```bash
+zlm registry install --upgrade https://example.com/registry.json
+```
+
+If no URL is provided with `--upgrade`, ZLM upgrades every installed registry:
+
+```bash
+zlm registry install --upgrade
+```
+
+## Environment setup
+
+ZLM reads the global data directory from `ZEPHYR_LIB_PATH`. On first startup, it creates the default directory and configures the environment variable when it is missing. The default directory is `%USERPROFILE%\AppData\Local\Zephyr` on Windows and `~/.config/Zephyr` on Linux and macOS.
+
+## Command tree
+
+```text
+zlm
+├── install [LIBRARY...]
+│   ├── --path PATH
+│   ├── --global
+│   └── --upgrade
+├── remove LIBRARY... [--path PATH] [--global]
+├── list [--path PATH] [--global]
+└── registry
+    ├── install [URL...] [--upgrade]
+    ├── remove NAME...
+    └── list
+```
+
+Run `zlm COMMAND --help` for details about a command. Run `zlm registry COMMAND --help` for registry command details. The top-level `zlm --help` lists the main commands.
+
+## Creating custom libraries
+
+You can write libraries in Python. See [Developing Libraries](99-DevelopeLibraries.md).
