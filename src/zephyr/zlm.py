@@ -18,6 +18,8 @@ from rich.markup import escape
 from rich.table import Table
 
 ENV_VAR = "ZEPHYR_LIB_PATH"
+DEFAULT_REGISTRY_URL = "https://raw.githubusercontent.com/DeyanM1/ZephyrLibraries/refs/heads/main/zephyrLibraryRegistry.json"
+DEFAULT_LIBRARY = "base"
 NAME_PATTERN = r"[A-Za-z0-9][A-Za-z0-9._-]*"
 
 app = typer.Typer(help="Install or remove libraries.", no_args_is_help=True, context_settings={"help_option_names": ["-h", "--help"]})
@@ -577,12 +579,30 @@ def initStructure() -> None:
         printComplete("Successfully set up Library Structure")
 
 
+def installDefaults() -> None:
+    """Ensure the official registry and base library are installed globally."""
+    zephyrPath = getZephyrPath()
+    registryIndex = loadLocalRegistry(zephyrPath / "registry.json")
+    installedRegistry = next(
+        (entry for entry in registryIndex if entry["url"] == DEFAULT_REGISTRY_URL),
+        None,
+    )
+    if installedRegistry is None and not installRegistry(DEFAULT_REGISTRY_URL):
+        raise RegistryError("Could not install the default registry")
+
+    libraries = loadLocalLibraries(zephyrPath / "libraries.json")
+    installedBase = any(entry["name"] == DEFAULT_LIBRARY for entry in libraries)
+    if not installedBase and not installLibrary(DEFAULT_LIBRARY, global_flag=True):
+        raise RegistryError("Could not install the default base library")
+
+
 def main() -> None:
     just_fix_windows_console()
 
     try:
         setZephyrPath()
         initStructure()
+        installDefaults()
         app()
     except Exception as e:  # noqa: BLE001
         printFailed(describeError(e))
