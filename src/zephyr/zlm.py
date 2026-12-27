@@ -62,14 +62,14 @@ def describeError(e: Exception) -> str:
 # ---------- Package commands ----------
 
 @app.command()
-def install(libraries: list[str] = typer.Argument(None), path: PathOpt = None, global_flag: GlobalOpt = False):
+def install(libraries: Annotated[list[str], typer.Argument(...)], path: PathOpt = None, global_flag: GlobalOpt = False):
     """Install libraries."""
     for library in libraries:
-        installLibrary(library, global_flag, path)
+        installLibrary(library, global_flag, path=path)
 
 
 @app.command()
-def remove(libraries: list[str] = typer.Argument(...), path: PathOpt = None, global_flag: GlobalOpt = False):
+def remove(libraries: Annotated[list[str], typer.Argument(...)], path: PathOpt = None, global_flag: GlobalOpt = False):
     """Remove libraries."""
     for library in libraries:
         removeLibrary(library, global_flag, path)
@@ -80,18 +80,20 @@ def update(path: PathOpt = None, global_flag: GlobalOpt = False):
     """Update libraries."""
     updateLibraries(global_flag, path)
 
+
 @app.command("list")
 def listLibs(global_flag: GlobalOpt = False):
     """List libraries"""
     listLibraries(global_flag)
 
+
 # ---------- Registry commands ----------
 
 @registry.command("install")
-def registry_install(urls: list[str] = typer.Argument(..., help="URLs of the registries")):
+def registry_install(urls: Annotated[list[str], typer.Argument(..., help="URLs of the registries")]):
     """Install registries."""
     count = sum(installRegistry(url) for url in urls)
-    
+
     print()
     printComplete(f"Successfully installed {count}/{len(urls)}")
     if count != len(urls):
@@ -99,7 +101,7 @@ def registry_install(urls: list[str] = typer.Argument(..., help="URLs of the reg
 
 
 @registry.command("remove")
-def registry_remove(names: list[str] = typer.Argument(..., help="Names of the registries to remove")):
+def registry_remove(names: Annotated[list[str], typer.Argument(..., help="Names of the registries to remove")]):
     """Remove registries."""
     count = sum(removeRegistry(name) for name in names)
 
@@ -121,7 +123,6 @@ def registry_update():
     """Update all registries."""
     if not updateRegistries():
         raise typer.Exit(1)
-
 
 
 # ---------- Library actions ---------
@@ -265,7 +266,7 @@ def installLibrary(
         printComplete(f"Successfully {action} {libName} {version}")
         return True
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         printFailed(f"{name}: {describeError(e)}")
         return False
 
@@ -294,7 +295,7 @@ def removeLibrary(name: str, global_flag: bool, path: Path | str | None = None) 
         printComplete(f"Successfully removed {entry['name']}")
         return True
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         printFailed(f"{name}: {describeError(e)}")
         return False
 
@@ -325,7 +326,7 @@ def listLibraries(global_flag: bool, path: Path | str | None = None) -> bool:
         Console().print(table)
         return True
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         printFailed(describeError(e))
         return False
 
@@ -340,7 +341,7 @@ def updateLibraries(global_flag: bool, path: Path | str | None = None) -> bool:
             indexPath = basePath / "libraries.json"
 
         localLibraries = loadLocalLibraries(indexPath)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         printFailed(f"Could not load libraries: {describeError(e)}")
         return False
 
@@ -359,7 +360,7 @@ def updateLibraries(global_flag: bool, path: Path | str | None = None) -> bool:
             else:
                 failed += 1
 
-        except Exception as e:  # one broken library must not stop the others
+        except Exception as e:   # noqa: BLE001
             printFailed(f"{name}: {describeError(e)}")
             failed += 1
 
@@ -367,25 +368,20 @@ def updateLibraries(global_flag: bool, path: Path | str | None = None) -> bool:
     printComplete(f"Updated: {updated}, up to date: {current}, failed: {failed}")
     return failed == 0
 
-    
+
 # ---------- Registry files ----------
 
 def validateRegistry(data) -> None:
     if not isinstance(data, dict):
         raise RegistryError("Registry must be a JSON object")
 
-    for key in ("name", "url", "version"):
+    for key in ("name", "url"):
         if not isinstance(data.get(key), str):
             raise RegistryError(f"Field '{key}' is missing or not a string")
 
     # the name is used as a file name
     if not re.fullmatch(NAME_PATTERN, data["name"]):
         raise RegistryError(f"Unsafe registry name: {data['name']!r}")
-
-    try:
-        Version(data["version"])
-    except InvalidVersion as e:
-        raise RegistryError(f"Invalid version: {data['version']!r}") from e
 
 
 def fetchNewRegistry(url: str) -> dict:
@@ -454,7 +450,7 @@ def installRegistry(url: str, updateName: str | None = None) -> bool:
 
         localRegistry = loadLocalRegistry(indexPath)
         new = fetchNewRegistry(url)
-        name, version = new["name"], new["version"]
+        name = new["name"]
         old = findEntry(localRegistry, name)
 
         if updateName is None:  # normal install
@@ -463,21 +459,19 @@ def installRegistry(url: str, updateName: str | None = None) -> bool:
         else:  # update
             if old is None or name != updateName:
                 raise RegistryError(f"Expected installed registry '{updateName}', got '{name}'")
-            if Version(version) <= Version(old["version"]):
-                raise RegistryError(f"Version {version} is not newer than {old['version']}")
 
         localRegistry = [e for e in localRegistry if e is not old]
-        localRegistry.append({"name": name, "url": new["url"], "version": version})
+        localRegistry.append({"name": name, "url": new["url"]})
 
         # registry file first, so the index never points to a missing file
         writeJson(folderPath / f"{name}.json", new)
         writeJson(indexPath, localRegistry)
 
         action = "installed" if updateName is None else "updated"
-        printComplete(f"Successfully {action} {name} {version}")
+        printComplete(f"Successfully {action} {name}")
         return True
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         printFailed(f"{url}: {describeError(e)}")
         return False
 
@@ -500,7 +494,7 @@ def removeRegistry(name: str) -> bool:
         printComplete(f"Successfully removed {entry['name']}")
         return True
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         printFailed(f"{name}: {describeError(e)}")
         return False
 
@@ -515,24 +509,24 @@ def listRegistries() -> bool:
 
         table = Table(title="Installed Registries")
         table.add_column("Name", style="cyan", no_wrap=True)
-        table.add_column("Version", style="green", justify="right")
         table.add_column("URL", style="blue", overflow="fold")
 
         for entry in sorted(localRegistry, key=lambda e: e["name"].casefold()):
-            table.add_row(escape(entry["name"]), escape(entry["version"]), escape(entry["url"]))
+            table.add_row(escape(entry["name"]), escape(entry["url"]))
 
         Console().print(table)
         return True
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         printFailed(describeError(e))
         return False
 
 
 def updateRegistries() -> bool:
     try:
-        localRegistry = loadLocalRegistry(getZephyrPath() / "registry.json")
-    except Exception as e:
+        zephyrPath = getZephyrPath()
+        localRegistry = loadLocalRegistry(zephyrPath / "registry.json")
+    except Exception as e:  # noqa: BLE001
         printFailed(f"Could not load registries: {describeError(e)}")
         return False
 
@@ -542,8 +536,9 @@ def updateRegistries() -> bool:
         name = entry["name"]
         try:
             remote = fetchNewRegistry(entry["url"])
+            registryFile = zephyrPath / "registries" / f"{name}.json"
 
-            if Version(remote["version"]) <= Version(entry["version"]):
+            if registryFile.exists() and json.loads(registryFile.read_text(encoding="utf-8")) == remote:
                 printInfo(f"{name} is up to date")
                 current += 1
             elif installRegistry(entry["url"], updateName=name):
@@ -551,7 +546,7 @@ def updateRegistries() -> bool:
             else:
                 failed += 1
 
-        except Exception as e:  # one broken registry must not stop the others
+        except Exception as e:  # noqa: BLE001
             printFailed(f"{name}: {describeError(e)}")
             failed += 1
 
@@ -623,25 +618,19 @@ def initStructure() -> None:
     localRegPath = zephyrPath / "registry.json"
     libPath: Path = zephyrPath / "libraries"
     localLibPath: Path = zephyrPath / "libraries.json"
-    
 
     regPath.mkdir(parents=True, exist_ok=True)
     libPath.mkdir(parents=True, exist_ok=True)
-
-    
 
     if not localRegPath.exists():
         printInfo("Uninitialized Registry Structure")
         writeJson(localRegPath, [])
         printComplete("Successfully set up Registry Structure")
-        
+
     if not localLibPath.exists():
         printInfo("Uninitialized Library Structure")
         writeJson(localLibPath, [])
         printComplete("Successfully set up Library Structure")
-
-   
-    
 
 
 def main() -> None:
@@ -651,7 +640,7 @@ def main() -> None:
         setZephyrPath()
         initStructure()
         app()
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         printFailed(describeError(e))
         raise SystemExit(1)
 
