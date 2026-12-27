@@ -7,7 +7,7 @@ import platform
 import re
 import subprocess
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 import requests
 import typer
@@ -28,6 +28,7 @@ app.add_typer(registry, name="registry")
 PathOpt = Annotated[str | None, typer.Option("--path", help="Specify a custom path.")]
 GlobalOpt = Annotated[bool, typer.Option("--global", help="Perform the operation globally.")]
 UpgradeOpt = Annotated[bool, typer.Option("--upgrade", help="Reinstall an installed package; libraries upgrade only when a newer version is available.")]
+LibraryInstallResult = Literal[False, True, "current", "upgraded"]
 
 
 class RegistryError(Exception):
@@ -230,7 +231,7 @@ def installLibrary(
     name: str,
     global_flag: bool,
     upgrade: bool = False,
-    path: Path | str | None = None ) -> bool:
+    path: Path | str | None = None ) -> LibraryInstallResult:
     """Install a library, optionally upgrading an installed copy when newer."""
     try:
         printStatus(Fore.MAGENTA, "INSTALLING", f"Installing library: {name}")
