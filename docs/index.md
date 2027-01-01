@@ -1,63 +1,74 @@
 ![Zephyr](https://github.com/DeyanM1/Zephyr/blob/main/docs/assets/img/Github-Title.png?raw=true)
 
-## What is Zephyr?
-
-Zephyr is a unique programming language designed around **variables as the primary concept**. Unlike traditional languages where functions and classes are the focus, Zephyr puts variables at the center of everything. This makes it perfect for learning how programming languages actually work under the hood.
-
-The syntax is designed to be minimal yet powerful. You can use Zephyr to:
-- Store and manipulate data
-- Perform calculations
-- Build logic with conditions and loops
-- Create reusable code with functions
-- Interact with files and hardware
-
-## Why Learn Zephyr?
-
-### For Learners
-If you're interested in understanding **how programming languages work internally** - how they parse code, compile it, and execute it - Zephyr gives you hands-on experience with these concepts. By learning Zephyr, you'll develop a deeper understanding of programming fundamentals that applies to any language.
-
-### For Educators
-If you teach programming, Zephyr provides a fresh perspective on teaching core programming concepts. The variable-centric approach makes it easier to explain what happens "behind the scenes" when code runs.
-
-### For Curious Developers
-If you've always wondered how compilation and execution really work, Zephyr demystifies these processes with practical, working examples.
-
-## Key Features
-
-- **Variable-Centric Design**: Variables are not just containers for data - they're the foundation of the entire language structure
-- **Educational Focus**: Every feature is designed to teach you something about how programming languages work
-- **Simple Syntax**: Minimal, clear syntax means less time learning syntax rules and more time understanding concepts
-- **Rich Documentation**: This guide includes plenty of examples to help you learn by doing
-
-## Who Should Use This?
-
-- **Intermediate developers** wanting to expand their understanding of programming language design
-- **Experienced programmers** exploring innovative teaching approaches
-- **Curious learners** interested in diving deeper into how languages work
-- **Students and educators** looking for hands-on language learning experiences
-
-## Getting Started
-
-Ready to dive in? Head over to the [Getting Started Guide](overview.md) 
+[![PyPI](https://img.shields.io/pypi/v/zephyr-lang?logo=pypi&logoColor=white&color=8B5CF6)](https://pypi.org/project/zephyr-lang/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-64748B)](https://github.com/DeyanM1/Zephyr/blob/main/LICENCE)
 
 
+Zephyr is a **variable-based programming language** designed for simplicity and efficiency. Its minimalistic syntax lets you define and manipulate variables, perform calculations, and structure programs with loops, functions and conditional logic.
 
-### Other
+!!! note "In active development"
+    Zephyr is still evolving, so features and syntax may change.
 
-* Build .zim documentation:
+## Why Zephyr?
+
+Programming languages often hide the low-level details of how they handle code. By focusing on variables as a central concept, Zephyr gives a clear, hands-on view of how code is parsed, compiled and executed.
+
+## Key features
+
+- **Variable-centric design:** variables are the primary building blocks of code.
+- **Educational focus:** learn or teach parsing and compiling in a practical way.
+- **Libraries:** extend the language and manage them with the Zephyr Library Manager.
+
+## Who is it for?
+
+- Intermediate developers who want to understand programming language design
+- Experienced professionals who want to teach or experiment with compilation
+- Curious learners interested in how languages work behind the scenes
+
+## Installation
+
+Zephyr requires Python 3.14 or newer and supports Windows, Linux and macOS.
+
 ```bash
-mkdocs serve
-
-docker run \
---network host \
-  -v $(pwd)/docs:/output \
-  ghcr.io/openzim/zimit \
-    zimit \
-      --seeds http://localhost:8000/Zephyr \
-      --name ZephyrDocs.zim \
-      --title "Zephyr Documentation" \
-      --creator "DeyanM1" \
-      --publisher "DeyanM1" \
-      --lang "en" \
-      --description "Full documentation of the Zephyr programming Language by DeyanM1"
+pip install zephyr-lang
 ```
+
+This installs the dependencies and two command-line tools:
+
+| Command | Description |
+| ------- | ----------- |
+| `zcli`  | Command-line interface and program execution |
+| `zlm`   | Zephyr Library Manager |
+
+## Your first program
+
+Save this as `main.zph`:
+
+```zephyr
+message # PT:Hello World!;
+message ? push:;
+```
+
+Then run it:
+
+```bash
+zcli main.zph
+```
+
+Run `zcli` without a file to open the interactive environment.
+
+## File extensions
+
+| Extension | Purpose |
+| --------- | ------- |
+| `.zph`    | Zephyr code files |
+| `.zsrc`   | Zephyr source files |
+| `.zpkg`   | Zephyr package files |
+
+## Project
+
+Zephyr is maintained by its creator, Deyan Markov, and external pull requests are not accepted at this time. It is released under the [MIT License](https://github.com/DeyanM1/Zephyr/blob/main/LICENCE).
+
+[GitHub](https://github.com/DeyanM1/Zephyr) · [PyPI](https://pypi.org/project/zephyr-lang/)
+
+[Continue with the syntax overview](overview.md){ .md-button .md-button--primary }
